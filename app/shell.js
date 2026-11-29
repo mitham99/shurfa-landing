@@ -361,7 +361,9 @@
       if (S.me && isOrg()) { S.tab = "work"; S.work.mode = "org"; S.sub = null; render(); overlay({ k: "wait", icon: "scan", title: "جارٍ إبلاغ ولي الأمر…" }); return orgBand(bandQ); }
       A.session.set("band", bandQ); S.tab = "home"; S.sub = { name: "bands", code: bandQ }; return render();
     }
-    if (goQ === "pass") S.tab = "pass";
+    if (goQ === "evhome" || (!goQ && !q.get("tab") && q.has("e") && q.get("pick") !== "1" && S.tab === "home")) { S.tab = "home"; S.sub = { name: "evhome" }; }
+    else if (goQ === "stall" && q.get("id")) { await loadStalls(); S.tab = "home"; S.sub = { name: "stall", id: q.get("id") }; }
+    else if (goQ === "pass") S.tab = "pass";
     else if (goQ === "map" || goQ === "mine") S.tab = goQ;
     else if (goQ === "bands") S.sub = { name: "bands" };
     else if (goQ === "packages") S.sub = { name: "packages" };
@@ -480,7 +482,7 @@
   });
 
   function render() {
-    clearInterval(refreshT); cancelAnimationFrame(railRAF);
+    clearInterval(refreshT); clearInterval(promoT); cancelAnimationFrame(railRAF);
     stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null;
     pushNav();
     scr.className = "screen";
@@ -494,7 +496,75 @@
   const loginBtn = () => `<button class="btn btn-dark btn-sm" data-a="login" style="width:auto;padding:0 16px">${ic("user", 18)} دخول</button>`;
 
   /* ---------------- الرئيسية ---------------- */
+  /* ---------------- الرئيسية: شُرفة كلها (إعلانات + الفعاليات) ---------------- */
+  let promoT = null;
+  const evShort = (e) => esc(((e && e.name) || "").split("—")[0].trim());
+  function fallbackPromos() {
+    return shownEvents().slice(0, 6).map((e) => ({ kind: "event", event_id: e.id, title: (e.name || "").split("—")[0].trim(), subtitle: e.date || e.location || e.summary || "", image: e.image, logo: e.logo, auto: true }));
+  }
+  function promoHTML(list) {
+    S.promoList = list;
+    if (!list.length) return "";
+    return `<div class="promo" id="promo"><div class="promo-track" id="promoTrack">${list.map((p, i) => {
+      const e = evById(p.event_id) || {}, c = e.colors || { from: "#2A1E40", to: "#7B5BA7" };
+      const im = p.image || (p.kind === "event" ? e.image : "") || "";
+      const kick = p.kind === "event" ? (p.auto ? "فعالية" : "فعالية مميزة") : p.kind === "partner" ? "إعلان · " + evShort(e) : "إعلان";
+      const cta = p.cta || (p.kind === "event" ? "افتح الفعالية" : p.kind === "partner" ? "شوف العرض" : "التفاصيل");
+      return `<button class="promo-card${p.kind === "partner" ? " is-partner" : ""}" data-a="promo" data-i="${i}" style="--c1:${esc(c.from)};--c2:${esc(c.to)}" aria-label="${esc(p.title || "")}">
+        ${im && p.kind !== "partner" ? `<span class="promo-bg" style="background-image:url('${esc(img(im))}')"></span>` : ""}<span class="promo-shade"></span>
+        ${p.kind === "partner" && (p.logo || p.image) ? `<img class="promo-logo" src="${esc(img(p.logo || p.image))}" alt="" loading="lazy">` : ""}
+        <span class="promo-kick">${esc(kick)}</span><b class="promo-t">${esc(p.title || "")}</b>${p.subtitle ? `<span class="promo-s">${esc(p.subtitle)}</span>` : ""}
+        <span class="promo-cta">${esc(cta)} ${ic("fwd", 16, 2.2)}</span></button>`; }).join("")}</div>
+      ${list.length > 1 ? `<div class="promo-dots">${list.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>` : ""}</div>`;
+  }
+  function startPromo() {
+    clearInterval(promoT);
+    const tr = $("#promoTrack"); if (!tr) return;
+    const cards = [...tr.children], dots = [...document.querySelectorAll(".promo-dots span")];
+    if (cards.length < 2) return;
+    let idx = 0, pausedUntil = 0;
+    const cur = () => { const r = tr.getBoundingClientRect(), mid = r.left + r.width / 2; let best = 0, d = 1e9; cards.forEach((c, i) => { const cr = c.getBoundingClientRect(), x = Math.abs(cr.left + cr.width / 2 - mid); if (x < d) { d = x; best = i; } }); return best; };
+    tr.addEventListener("scroll", () => { idx = cur(); dots.forEach((d, i) => d.classList.toggle("on", i === idx)); }, { passive: true });
+    ["pointerdown", "touchstart"].forEach((t) => tr.addEventListener(t, () => { pausedUntil = Date.now() + 8000; }, { passive: true }));
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+    promoT = setInterval(() => {
+      if (!document.body.contains(tr)) return clearInterval(promoT);
+      const r = tr.getBoundingClientRect();
+      if (document.visibilityState !== "visible" || Date.now() < pausedUntil || r.bottom < 0 || r.top > innerHeight) return;
+      idx = (cur() + 1) % cards.length;
+      const c = cards[idx], cr = c.getBoundingClientRect();
+      tr.scrollBy({ left: cr.left + cr.width / 2 - (r.left + r.width / 2), behavior: "smooth" });
+    }, 5000);
+  }
+  async function loadPromos() {
+    try { const l = await A.rpc("list_promos"); S.promos = Array.isArray(l) ? l : []; } catch (e) { S.promos = S.promos || []; }
+    return S.promos;
+  }
   function renderHome() {
+    const evs = shownEvents();
+    const promos = () => (S.promos && S.promos.length ? S.promos : fallbackPromos());
+    scr.innerHTML = `
+      <div class="phead"><div class="grow"><div class="sub">${S.me ? greet() : "أهلًا بك في شُرفة"}</div><h2 style="font-size:21px">${S.me ? esc(firstName(myName())) : "اكتشف فعاليات عُمان"}</h2></div>
+        ${S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي">${esc(firstName(myName()).charAt(0))}</button>` : loginBtn()}</div>
+      <div id="promoWrap">${promoHTML(promos())}</div>
+      <div class="sp"></div>
+      ${isStaff() || isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--teal-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--teal-ink)">${ic(isStaff() ? "scan" : "chart", 22)}</span><span class="grow"><b>${isStaff() ? "واجهة الكشك" : "اعتماد الجوازات"}</b><span class="sub" style="display:block;color:var(--ink)">${isStaff() ? "امسح جوازات الزوار وأضف الأختام" : "امسح رمز الزائر بعد الدفع لتفعيل جوازه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      ${isOperator() && !isStaff() && !isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--gold-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--gold-ink)">${bi("game")}</span><span class="grow"><b>مشغّل اللعبة</b><span class="sub" style="display:block;color:var(--ink)">امسح تذاكر الزوار: استلم الدفع وسجّل الدخول</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      ${S.me && S.me.shurfa_admin ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="admin" style="gap:14px;background:var(--purple-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--purple)">${ic("shield", 22)}</span><span class="grow"><b>إدارة شُرفة</b><span class="sub" style="display:block;color:var(--ink)">المنظمون والشركاء والمؤشرات</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      <div class="pad between"><h3 class="sec-t">الفعاليات والمهرجانات</h3>${evs.length > 1 ? `<span class="sub">${evs.length} فعاليات</span>` : ""}</div>
+      <div class="pad stack" style="padding-top:10px">${evs.length ? evs.map((e) => eventCard(e, true, true)).join("") : `<div class="card flat sub">نجهّز فعاليات جديدة، ترقّبها قريبًا.</div>`}</div>
+      <div class="sp"></div>`;
+    startPromo();
+    loadPromos().then((l) => {
+      if (S.tab !== "home" || S.sub || !l.length) return;
+      const w = $("#promoWrap"); if (!w) return;
+      w.innerHTML = promoHTML(l); startPromo();
+    });
+  }
+
+  /* ---------------- صفحة الفعالية ---------------- */
+  function renderEventHome() {
     const ev = evById(EV) || {};
     const c = ev.colors || { from: "#2A1E40", to: "#4A3870" };
     const others = shownEvents().filter((e) => e.id !== EV);
@@ -516,9 +586,12 @@
         <span class="grow"><b>جوازك بانتظار الدفع</b><span class="sub" style="display:block;color:var(--ink)">ادفع ${fmtPrice(price())} لدى منصة المنظمين واعرض رمزك</span></span>${ic("fwd", 18, 2)}</button>`;
     else passCard = `<button class="card row" data-a="go-tab" data-tab="pass" id="homePass" style="gap:14px"><span class="ico-tile" style="background:var(--purple-soft);color:var(--purple)">${ic("award", 22)}</span><span class="grow"><span class="skel" style="display:block;min-height:40px"></span></span></button>`;
 
+    const hasSafety = featList(ev).includes("safety"), nB = (S.bands || []).length;
+    const lostCard = hasSafety ? `<div class="pad"><button class="card row lost-card" data-a="lost-child" style="gap:14px">
+        <span class="ico-tile" style="background:#fff;color:#C2412A">${bi("band")}</span>
+        <span class="grow"><b>أبلغ عن فقدان طفل</b><span class="sub" style="display:block;color:var(--ink)">${!S.me ? "سجّل دخولك وأضف سوار طفلك عشان تقدر تبلّغ" : nB ? "سجّل البلاغ على سوار طفلك، ويظهر لفريق التنظيم أول ما يمسحه" : "ما عندك أساور مسجّلة: أضف سوار طفلك بالمسح أو برقمه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : "";
     scr.innerHTML = `
-      <div class="phead"><div class="grow"><div class="sub">${S.me ? greet() : "أهلًا بك في شُرفة"}</div><h2 style="font-size:21px">${S.me ? esc(firstName(myName())) : "اكتشف فعاليات عُمان"}</h2></div>
-        ${S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي">${esc(firstName(myName()).charAt(0))}</button>` : loginBtn()}</div>
+      ${head(evShort(ev) ? (ev.name || "").split("—")[0].trim() : "الفعالية", true, S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي" style="margin-inline-start:auto">${esc(firstName(myName()).charAt(0))}</button>` : `<span style="margin-inline-start:auto">${loginBtn()}</span>`)}
       <section class="hero" style="background:linear-gradient(150deg,${esc(c.from)},${esc(c.to)})">
         ${ev.image ? `<div class="bg" style="background-image:url('${esc(img(ev.image))}')"></div>` : ""}
         <div class="between">${ev.logo ? `<img class="logo" src="${esc(img(ev.logo))}" alt="">` : "<span></span>"}${canSell() ? '<span class="st st-glass">الجواز الرقمي متاح</span>' : statusChip(ev.status)}</div>
@@ -531,9 +604,7 @@
       </section>
       <div class="sp"></div>
       ${canSell() || ref ? `<div class="pad">${passCard}</div><div class="sp"></div>` : ""}
-      ${isStaff() || isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--teal-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--teal-ink)">${ic(isStaff() ? "scan" : "chart", 22)}</span><span class="grow"><b>${isStaff() ? "واجهة الكشك" : "اعتماد الجوازات"}</b><span class="sub" style="display:block;color:var(--ink)">${isStaff() ? "امسح جوازات الزوار وأضف الأختام" : "امسح رمز الزائر بعد الدفع لتفعيل جوازه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
-      ${isOperator() && !isStaff() && !isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--gold-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--gold-ink)">${bi("game")}</span><span class="grow"><b>مشغّل اللعبة</b><span class="sub" style="display:block;color:var(--ink)">امسح تذاكر الزوار: استلم الدفع وسجّل الدخول</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
-      ${S.me && S.me.shurfa_admin ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="admin" style="gap:14px;background:var(--purple-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--purple)">${ic("shield", 22)}</span><span class="grow"><b>إدارة شُرفة</b><span class="sub" style="display:block;color:var(--ink)">المنظمون والشركاء والمؤشرات</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      ${lostCard}
       <div id="railWrap"></div>
       ${services.length ? `<div class="pad"><h3 class="sec-t">خدمات الفعالية</h3></div>
       <div class="hscroll" style="padding-top:10px">${services.map((s) => `${s.href ? `<a class="svc" href="${esc(s.href)}">` : `<button class="svc" ${s.a}>`}
@@ -545,11 +616,8 @@
         </span>
         <span class="b"><b style="font-size:16px">${esc(s.t)}</b><span class="sub" style="line-height:1.6">${esc(s.d || "")}</span><span class="svc-cta" style="--c1:${esc(s.c1)}">${esc(s.cta)} ${ic("fwd", 16, 2.2)}</span></span>
         ${s.href ? "</a>" : "</button>"}`).join("")}</div><div class="sp"></div>` : ""}
-      ${others.length ? `<div class="pad between"><h3 class="sec-t">استكشف فعاليات شُرفة</h3><button class="linkbtn" data-a="go-tab" data-tab="events">الكل</button></div>
-      <div class="hscroll" style="padding-top:8px">${others.map((e) => eventCard(e)).join("")}</div><div class="sp"></div>` : ""}
-      <div class="pad"><button class="card row" data-a="partner-join" style="gap:14px;background:var(--gold-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--gold-ink)">${ic("users", 22)}</span>
-        <span class="grow"><b>عندك مطعم أو كشك أو مشروع؟</b><span class="sub" style="display:block;color:var(--ink)">${isOffers() ? "سجّل كشريك وحدد خصمك ومنتجاتك للباقات" : "سجّل كشريك وصمّم بطاقة الولاء الخاصة بك"}</span></span>${ic("fwd", 18, 2)}</button></div>
-      <div class="sp"></div>`;
+      ${others.length ? `<div class="pad between"><h3 class="sec-t">فعاليات أخرى في شُرفة</h3><button class="linkbtn" data-a="go-tab" data-tab="home">الكل</button></div>
+      <div class="hscroll" style="padding-top:8px">${others.map((e) => eventCard(e, false, true)).join("")}</div><div class="sp"></div>` : ""}`;
 
     loadStalls().then(() => {
       const w = $("#railWrap"); if (!w) return;
@@ -611,7 +679,7 @@
     railRAF = requestAnimationFrame(step);
   }
 
-  const eventCard = (e, full) => `<button class="evc${full ? " full" : ""}" data-a="sub" data-name="event" data-id="${esc(e.id)}">
+  const eventCard = (e, full, open) => `<button class="evc${full ? " full" : ""}" ${open ? `data-a="ev-open"` : `data-a="sub" data-name="event"`} data-id="${esc(e.id)}">
     <span class="img" style="background-image:url('${esc(img(e.image))}');background-color:${esc((e.colors || {}).from || "#2A1E40")};background-position:${esc(e.imagePosition || "center")}">${statusChip(e.status)}</span>
     <span class="b"><b style="font-size:15px">${esc(e.name)}</b>
       <span class="sub row" style="gap:6px">${ic("pin", 14)}${esc(e.location || "")}</span>
@@ -1109,7 +1177,7 @@
     const t = S.adminTab || "content", evs = allEvents(), cur = adminEv();
     scr.innerHTML = `<div class="ohead" style="background:linear-gradient(150deg,#5F4486,#7B5BA7)"><div class="between"><div><div style="font-size:12.5px;opacity:.85">إدارة شُرفة</div><h2>${esc(((evById(cur) || {}).name || cur).split("—")[0].trim())}</h2></div></div>
         <div class="chips">${evs.map((e) => `<button data-a="admin-ev" data-id="${esc(e.id)}" aria-pressed="${e.id === cur}"${e.visible ? "" : ' style="opacity:.65"'}>${e.visible ? "" : ic("lock", 14) + " "}${esc(e.name.split("—")[0].trim())}${e.visible ? "" : " · مخفية"}</button>`).join("")}<button data-a="admin-new-ev">+ فعالية</button></div>
-        <div class="seg" role="group" aria-label="الأقسام" style="background:rgba(250,246,240,.14)">${[["content", "المحتوى"], ["games", "الألعاب"], ["packages", "الباقات"], ["orgs", "المنظمون"], ["partners", "الشركاء"], ["stats", "المؤشرات"], ["security", "الأمان"]].map(([k, l]) => `<button data-a="admin-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div></div>
+        <div class="seg" role="group" aria-label="الأقسام" style="background:rgba(250,246,240,.14)">${[["content", "المحتوى"], ["games", "الألعاب"], ["packages", "الباقات"], ["orgs", "المنظمون"], ["partners", "الشركاء"], ["promos", "الإعلانات"], ["stats", "المؤشرات"], ["security", "الأمان"]].map(([k, l]) => `<button data-a="admin-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div></div>
       <div class="pad stack wrap-md" style="padding-top:16px" id="pfBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`;
     if (t === "content") renderEventForm(S.newEvent ? null : cur);
     else if (t === "orgs") loadPlatform();
@@ -1117,6 +1185,7 @@
     else if (t === "games") loadGamesAdmin(cur);
     else if (t === "packages") loadPackagesAdmin(cur);
     else if (t === "security") loadSecurity();
+    else if (t === "promos") loadPromosAdmin();
     else loadAdminStats();
   }
   const media = {};
@@ -1269,6 +1338,69 @@
       <button class="btn btn-cta" type="submit">${g.id ? "حفظ اللعبة" : "إضافة اللعبة"}</button>
     </form>`;
   }
+  /* ---------- إدارة: الإعلانات في الرئيسية ---------- */
+  const PR_KIND = { event: "فعالية", partner: "شريك", custom: "إعلان خاص" };
+  const omanDate = (iso) => iso ? new Date(new Date(iso).getTime() + 4 * 3600e3).toISOString().slice(0, 10) : "";
+  async function loadPromosAdmin() {
+    const el = $("#pfBody"); if (!el) return;
+    el.innerHTML = `<div class="skel"></div><div class="skel"></div>`;
+    try {
+      const evs = shownEvents();
+      const [list, ...stalls] = await Promise.all([A.urpc("admin_list_promos"), ...evs.map((e) => A.rpc("list_stalls", { p_event: e.id }).catch(() => []))]);
+      S.prList = list || [];
+      S.prStalls = evs.flatMap((e, i) => (stalls[i] || []).map((x) => ({ id: x.id, name: x.name, ev: e.id, evName: (e.name || "").split("—")[0].trim() })));
+    } catch (e) { el.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; return; }
+    paintPromosAdmin();
+  }
+  function paintPromosAdmin() {
+    const el = $("#pfBody"); if (!el) return;
+    const L = S.prList || [], E = S.prEdit;
+    const stallName = (p) => p.stall_name || ((S.prStalls || []).find((x) => x.id === p.stall_id) || {}).name || "شريك";
+    const evName = (id) => ((evById(id) || {}).name || id || "").split("—")[0].trim();
+    const state = (p) => !p.active ? '<span class="st st-mute">متوقف</span>' : p.live ? '<span class="st st-ok">ظاهر الحين</span>' : '<span class="st st-warn">مجدول / منتهي</span>';
+    const row = (p) => `<div class="card stack" style="gap:8px"><div class="between"><span class="row" style="gap:8px"><span class="st st-purple">${PR_KIND[p.kind]}</span>${state(p)}</span><span class="sub">ترتيب ${p.sort}</span></div>
+        <b>${esc(p.title || (p.kind === "partner" ? stallName(p) : evName(p.event_id)))}</b>
+        <span class="sub">${p.kind === "event" ? "تفتح صفحة " + esc(evName(p.event_id)) : p.kind === "partner" ? "تفتح صفحة الشريك " + esc(stallName(p)) : `<span dir="ltr">${esc(p.link || "")}</span>`}${p.starts_at || p.ends_at ? ` · ${p.starts_at ? "من " + omanDate(p.starts_at) : ""} ${p.ends_at ? "إلى " + omanDate(p.ends_at) : ""}` : ""}</span>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-line btn-sm" style="width:auto" data-a="pr-edit" data-id="${esc(p.id)}">${ic("edit", 16)} تعديل</button>
+          <button class="btn btn-line btn-sm" style="width:auto" data-a="pr-toggle" data-id="${esc(p.id)}">${p.active ? "إيقاف" : "تشغيل"}</button>
+          <button class="btn btn-line btn-sm" style="width:auto;color:var(--err)" data-a="pr-del" data-id="${esc(p.id)}">حذف</button></div></div>`;
+    const k = (E && E.kind) || "event", v = E || {};
+    const form = E ? `<form class="card stack" data-f="promo" data-kind="${k}" novalidate style="gap:12px;border:1.5px solid var(--purple)">
+        <b>${v.id ? "تعديل الإعلان" : "إعلان جديد"}</b>
+        <div class="seg" role="radiogroup" aria-label="نوع الإعلان">${Object.entries(PR_KIND).map(([kk, l]) => `<button type="button" data-a="pr-kind" data-k="${kk}" aria-pressed="${k === kk}">${l}</button>`).join("")}</div>
+        <div class="field g-event"><label for="pr-ev">الفعالية</label><select class="input" id="pr-ev" name="event_id">${allEvents().map((e) => `<option value="${esc(e.id)}" ${v.event_id === e.id ? "selected" : ""}>${esc((e.name || "").split("—")[0].trim())}${e.visible ? "" : " (مخفية)"}</option>`).join("")}</select></div>
+        <div class="field g-partner"><label for="pr-st">الشريك</label>${(S.prStalls || []).length ? `<select class="input" id="pr-st" name="stall_id">${S.prStalls.map((x) => `<option value="${esc(x.id)}" ${v.stall_id === x.id ? "selected" : ""}>${esc(x.name)} · ${esc(x.evName)}</option>`).join("")}</select>` : `<div class="msg info">ما فيه شركاء معتمدون للحين.</div>`}</div>
+        <div class="field"><label for="pr-t">العنوان <small class="sub g-opt">(اختياري: يُستخدم اسم الفعالية أو الشريك)</small></label><input class="input" id="pr-t" name="title" maxlength="60" value="${esc(v.title || "")}"></div>
+        <div class="field"><label for="pr-s">سطر وصف <small class="sub">(اختياري)</small></label><input class="input" id="pr-s" name="subtitle" maxlength="120" value="${esc(v.subtitle || "")}" placeholder="مثال: خصم 20% لحاملي الجواز"></div>
+        <div class="field"><label>الصورة <small class="sub g-opt">(اختياري)</small></label>
+          <div class="row" style="gap:12px"><span id="pr-prev" style="width:120px;height:68px;border-radius:12px;overflow:hidden;background:var(--sand-2);display:flex;align-items:center;justify-content:center">${v.image ? `<img src="${esc(img(v.image))}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="sub">بدون</span>'}</span>
+            <label class="btn btn-line btn-sm" style="width:auto">${ic("edit", 16)} ارفع صورة<input type="file" accept="image/png,image/jpeg,image/webp" id="pr-file" hidden></label></div>
+          <input type="hidden" name="image" value="${esc(v.image || "")}"><span class="sub">عرض الصورة أكبر من طولها (مثل 1200×675).</span></div>
+        <div class="field g-custom"><label for="pr-l">الرابط (https)</label><input class="input" id="pr-l" name="link" dir="ltr" maxlength="500" value="${esc(v.link || "")}" placeholder="https://"></div>
+        <div class="field"><label for="pr-c">نص الزر <small class="sub">(اختياري)</small></label><input class="input" id="pr-c" name="cta" maxlength="24" value="${esc(v.cta || "")}" placeholder="مثال: احجز الحين"></div>
+        <div class="row" style="gap:10px"><div class="field grow"><label for="pr-a">يبدأ</label><input class="input" type="date" id="pr-a" name="starts_at" value="${omanDate(v.starts_at)}"></div>
+          <div class="field grow"><label for="pr-b">ينتهي</label><input class="input" type="date" id="pr-b" name="ends_at" value="${omanDate(v.ends_at)}"></div>
+          <div class="field" style="width:90px"><label for="pr-o">الترتيب</label><input class="input" type="number" id="pr-o" name="sort" min="0" max="999" value="${v.sort ?? 100}"></div></div>
+        <label class="check"><input type="checkbox" name="active" ${v.active === false ? "" : "checked"}> <span>ظاهر في الرئيسية</span></label>
+        <div id="pr-msg"></div>
+        <div class="row" style="gap:10px"><button class="btn btn-cta" type="submit">حفظ الإعلان</button><button type="button" class="btn btn-line" data-a="pr-cancel" style="width:auto">إلغاء</button></div></form>` : "";
+    el.innerHTML = `<div class="card flat sub">البطاقات اللي تتحرك أعلى الرئيسية. إذا ما فيه إعلانات ظاهرة، تظهر الفعاليات مكانها تلقائيًا. الأقل في «الترتيب» يظهر أول.</div>
+      ${E ? form : `<button class="btn btn-dark" data-a="pr-new">${ic("star", 18)} إعلان جديد</button>`}
+      ${L.length ? L.map(row).join("") : `<div class="empty card">ما فيه إعلانات للحين.</div>`}`;
+    const fi = $("#pr-file");
+    if (fi) fi.addEventListener("change", async () => {
+      const file = fi.files && fi.files[0]; if (!file) return;
+      const m = $("#pr-msg"); m.innerHTML = `<div class="msg info">جارٍ رفع الصورة…</div>`;
+      try { const u = await uploadLogo(file, 1200); const f = $("form[data-f=promo]"); f.image.value = u; $("#pr-prev").innerHTML = `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">`; m.innerHTML = ""; }
+      catch (e) { m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+    });
+  }
+  const promoPayload = (f) => {
+    const k = f.dataset.kind, d = (x, end) => x ? `${x}T${end ? "23:59:59" : "00:00:00"}+04:00` : null;
+    return { kind: k, event_id: k === "event" ? f.event_id.value : null, stall_id: k === "partner" && f.stall_id ? f.stall_id.value : null,
+      title: f.title.value.trim(), subtitle: f.subtitle.value.trim(), image: f.image.value, link: k === "custom" ? f.link.value.trim() : null, cta: f.cta.value.trim(),
+      starts_at: d(f.starts_at.value), ends_at: d(f.ends_at.value, true), sort: +f.sort.value || 100, active: f.active.checked };
+  };
   async function loadAdminPartners() {
     const el = $("#pfBody"); if (!el) return;
     try {
@@ -1614,6 +1746,8 @@
   }
 
   const SUB = {
+    evhome() { renderEventHome(); },
+    promos() { return `${head("الإعلانات في الرئيسية")}<div class="pad stack wrap-md" id="prBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`; },
     mapedit(o) {
       return `${head("خريطة الفعالية")}<div class="pad stack wrap-md" id="meBody"><div class="skel" style="min-height:240px"></div></div><div class="sp"></div>`;
     },
@@ -2415,7 +2549,38 @@
         if (S.pass && (S.pass.pending_rewards || []).length && ok) setTimeout(() => askReward(S.pass.pending_rewards[0]), 7500);
       } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
     }
-    else if (a === "ev-go") { const g = b.dataset.go, id = b.dataset.id; location.href = location.pathname + "?e=" + encodeURIComponent(id) + (g && g !== "home" ? "&go=" + g + (g === "soon" ? "&k=" + (b.dataset.k || "") : "") : ""); }
+    else if (a === "ev-go") { const g = b.dataset.go, id = b.dataset.id; location.href = location.pathname + "?e=" + encodeURIComponent(id) + (g && g !== "home" ? "&go=" + g + (g === "soon" ? "&k=" + (b.dataset.k || "") : "") : "&go=evhome"); }
+    else if (a === "ev-open") { const id = b.dataset.id; if (id === EV) { S.tab = "home"; S.sub = { name: "evhome" }; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(id) + "&go=evhome"; }
+    else if (a === "promo") {
+      const p = (S.promoList || [])[+b.dataset.i]; if (!p) return;
+      if (p.kind === "event") { if (p.event_id === EV) { S.sub = { name: "evhome" }; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(p.event_id) + "&go=evhome"; }
+      else if (p.kind === "partner") {
+        if (p.event_id === EV) { await loadStalls(); S.sub = { name: "stall", id: p.stall_id }; render(); }
+        else location.href = location.pathname + "?e=" + encodeURIComponent(p.event_id) + "&go=stall&id=" + encodeURIComponent(p.stall_id);
+      } else if (p.link && /^https:\/\//.test(p.link)) window.open(p.link, "_blank", "noopener");
+    }
+    else if (a === "lost-child") {
+      if (!S.me) return requireLogin("band", "visitor");
+      const list = await loadBands();
+      if (!list.length) return overlay({ k: "gold", icon: "b:band", title: "ما عندك أساور مسجّلة", body: "أضف سوار طفلك أول: امسح رمزه أو اكتب رقمه. بعدها تقدر تبلّغ عنه بضغطة إذا ضاع.",
+        extra: `<button class="btn btn-cta" data-a="lost-add">${bi("band")} أضف سوار طفلك</button>` });
+      overlay({ k: "gold", icon: "b:band", title: "أبلغ عن فقدان طفل", body: "اختر سوار الطفل اللي ضاع:",
+        extra: list.map((x) => x.lost
+          ? `<div class="card flat row" style="gap:10px;width:100%"><span class="grow" style="text-align:right"><b>${esc(x.child || "سوار " + serial(x.serial))}</b><span class="sub" style="display:block">مُبلّغ عنه</span></span><button class="btn btn-line btn-sm" data-a="lost-found" data-code="${esc(x.code)}" style="width:auto">لقيته</button></div>`
+          : `<button class="btn btn-cta" data-a="lost-confirm" data-code="${esc(x.code)}" data-serial="${esc(serial(x.serial))}">${esc(x.child || "سوار " + serial(x.serial))}</button>`).join("") });
+    }
+    else if (a === "lost-add") { closeOverlay(false); S.tab = "home"; S.sub = { name: "bands" }; render(); }
+    else if (a === "lost-confirm") {
+      b.disabled = true;
+      try {
+        await A.urpc("band_set_lost", { p_code: b.dataset.code, p_lost: true }); await loadBands();
+        overlay({ k: "ok", icon: "b:band", title: "سجّلنا البلاغ", body: `أي فرد من فريق التنظيم يمسح سوار طفلك يشوف إنه مفقود، ويوصلك إشعار فوري هنا.<br><b>توجّه الحين لأقرب بوابة أو نقطة تنظيم</b> وأعطهم رقم السوار: <b dir="ltr">${esc(b.dataset.serial || "")}</b>` });
+        if (S.sub && S.sub.name === "evhome") render();
+      } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
+    }
+    else if (a === "lost-found") {
+      try { await A.urpc("band_set_lost", { p_code: b.dataset.code, p_lost: false }); await loadBands(); closeOverlay(false); toast("الحمد لله على السلامة 🤍", "ok"); render(); } catch (e) { toast(errMsg(e), "err"); }
+    }
     else if (a === "band-login") requireLogin("band", "visitor");
     else if (a === "mfa-start") {
       b.disabled = true;
@@ -2525,10 +2690,27 @@
     else if (a === "pass-tab") { S.passTab = b.dataset.k; S.tab = "pass"; S.sub = null; render(); }
     else if (a === "work-mode") { S.work.mode = b.dataset.k; render(); }
     else if (a === "work-refresh") loadStaffStats();
+    else if (a === "pr-new") { S.prEdit = { kind: "event", sort: 100, active: true }; paintPromosAdmin(); }
+    else if (a === "pr-cancel") { S.prEdit = null; paintPromosAdmin(); }
+    else if (a === "pr-edit") { S.prEdit = Object.assign({}, (S.prList || []).find((x) => x.id === b.dataset.id)); paintPromosAdmin(); window.scrollTo(0, 0); }
+    else if (a === "pr-kind") {
+      const f = b.closest("form"); f.dataset.kind = b.dataset.k;
+      f.querySelectorAll("[data-a=pr-kind]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      if (S.prEdit) S.prEdit.kind = b.dataset.k;
+    }
+    else if (a === "pr-toggle" || a === "pr-del") {
+      const p = (S.prList || []).find((x) => x.id === b.dataset.id); if (!p) return;
+      if (a === "pr-del" && !confirm("حذف هذا الإعلان نهائيًا؟")) return;
+      try {
+        if (a === "pr-del") await A.urpc("admin_delete_promo", { p_id: p.id });
+        else await A.urpc("admin_save_promo", { p_id: p.id, p: { kind: p.kind, event_id: p.event_id, stall_id: p.stall_id, title: p.title, subtitle: p.subtitle, image: p.image, link: p.link, cta: p.cta, starts_at: p.starts_at, ends_at: p.ends_at, sort: p.sort, active: !p.active } });
+        S.promos = null; toast(a === "pr-del" ? "حُذف الإعلان" : p.active ? "أُوقف الإعلان" : "صار الإعلان ظاهرًا", "ok"); loadPromosAdmin();
+      } catch (e) { toast(errMsg(e), "err"); }
+    }
     else if (a === "admin-tab") { S.adminTab = b.dataset.k; S.newEvent = false; S.gameEdit = null; render(); }
     else if (a === "admin-ev") { S.adminEv = b.dataset.id; S.newEvent = false; render(); }
     else if (a === "admin-new-ev") { S.newEvent = true; S.adminTab = "content"; render(); }
-    else if (a === "admin-preview") { if (adminEv() !== EV) { location.href = location.pathname + "?e=" + encodeURIComponent(adminEv()) + "&tab=home"; return; } S.tab = "home"; render(); }
+    else if (a === "admin-preview") { if (adminEv() !== EV) { location.href = location.pathname + "?e=" + encodeURIComponent(adminEv()) + "&go=evhome"; return; } S.tab = "home"; S.sub = { name: "evhome" }; render(); }
     else if (a === "org-open") { S.me = await A.urpc("me"); S.tab = "work"; S.work.mode = "org"; S.sub = null; render(); }
     else if (a === "org-review") {
       const okv = b.dataset.ok === "1"; let note = null;
@@ -2631,6 +2813,15 @@
     ev.preventDefault();
     const btn = f.querySelector("button[type=submit]");
     const k = f.dataset.f;
+    if (k === "promo") {
+      const m = $("#pr-msg"), d = promoPayload(f);
+      if (d.kind === "custom" && (!d.title || !d.image || !/^https:\/\//.test(d.link || ""))) { m.innerHTML = `<div class="msg err">الإعلان الخاص يحتاج عنوان وصورة ورابط يبدأ بـ https://</div>`; return; }
+      if (d.kind === "partner" && !d.stall_id) { m.innerHTML = `<div class="msg err">اختر الشريك.</div>`; return; }
+      btn.disabled = true;
+      try { await A.urpc("admin_save_promo", { p_id: (S.prEdit && S.prEdit.id) || null, p: d }); S.prEdit = null; S.promos = null; toast("حُفظ الإعلان", "ok"); loadPromosAdmin(); }
+      catch (e) { btn.disabled = false; m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+      return;
+    }
     if (k === "phonegate") {
       const m = $("#pg-msg"), ph = f.phone.value.replace(/[\s-]/g, "");
       if (!/^\+?[0-9]{8,15}$/.test(ph)) { m.innerHTML = `<div class="msg err">${esc(A.errText("bad_phone"))}</div>`; return; }

@@ -473,3 +473,32 @@ body { background: var(--cream); }
 .btn-google:hover { background: #FBFAF8; }
 .or-sep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 2px 0; }
 .or-sep::before, .or-sep::after { content: ""; flex: 1; height: 1px; background: rgba(42,30,64,.12); }
+
+/* 025: الرئيسية — بطاقات إعلانية متحركة */
+.promo { position: relative; }
+.promo-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.promo-track::-webkit-scrollbar { display: none; }
+.promo-card { position: relative; flex: 0 0 88%; max-width: 520px; min-height: 176px; scroll-snap-align: center; border: 0; border-radius: 22px; overflow: hidden; padding: 16px 18px; color: #fff; text-align: right;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; background: linear-gradient(150deg, var(--c1), var(--c2)); box-shadow: 0 14px 30px -18px rgba(42,30,64,.55); cursor: pointer; }
+.promo-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.promo-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(20,14,34,.82) 0%, rgba(20,14,34,.35) 55%, rgba(20,14,34,.05) 100%); }
+.promo-card.is-partner .promo-shade { background: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.12), transparent 60%); }
+.promo-card > :not(.promo-bg):not(.promo-shade) { position: relative; }
+.promo-logo { position: absolute !important; top: 16px; left: 16px; width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.promo-kick { font-size: 11.5px; font-weight: 700; background: rgba(255,255,255,.18); border-radius: 999px; padding: 3px 10px; backdrop-filter: blur(4px); }
+.promo-t { font-family: var(--head); font-size: 21px; line-height: 1.35; }
+.promo-s { font-size: 13px; opacity: .92; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.promo-cta { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 7px 14px; }
+.promo-dots { display: flex; justify-content: center; gap: 6px; padding-top: 10px; }
+.promo-dots span { width: 6px; height: 6px; border-radius: 999px; background: rgba(42,30,64,.18); transition: width .25s, background .25s; }
+.promo-dots span.on { width: 18px; background: var(--purple); }
+@media (min-width: 1024px) { .promo-card { flex-basis: 46%; } }
+
+/* صفحة الفعالية: الإبلاغ عن فقدان طفل */
+.lost-card { background: #FFF3EF !important; box-shadow: none !important; border: 1.5px solid rgba(228,87,61,.4) !important; }
+.lost-card b { color: #A33522; }
+
+/* إدارة الإعلانات: الحقول حسب النوع */
+form[data-f=promo] .g-event, form[data-f=promo] .g-partner, form[data-f=promo] .g-custom { display: none; }
+form[data-f=promo][data-kind=event] .g-event, form[data-f=promo][data-kind=partner] .g-partner, form[data-f=promo][data-kind=custom] .g-custom { display: flex; }
+form[data-f=promo][data-kind=custom] .g-opt { display: none; }
