@@ -502,3 +502,68 @@ body { background: var(--cream); }
 form[data-f=promo] .g-event, form[data-f=promo] .g-partner, form[data-f=promo] .g-custom { display: none; }
 form[data-f=promo][data-kind=event] .g-event, form[data-f=promo][data-kind=partner] .g-partner, form[data-f=promo][data-kind=custom] .g-custom { display: flex; }
 form[data-f=promo][data-kind=custom] .g-opt { display: none; }
+
+/* 026: إعلان واحد ياخذ العرض كامل */
+.promo.one .promo-card { flex-basis: 100%; max-width: none; }
+
+/* باقات شُرفة */
+.chips-row { gap: 8px; }
+.chips-row .chip { flex: none; border: 1.5px solid rgba(42,30,64,.12); background: #fff; color: var(--ink); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; }
+.chips-row .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.bcard { flex: 0 0 236px; display: flex; flex-direction: column; border: 0; padding: 0; background: #fff; border-radius: 20px; overflow: hidden; text-align: right; box-shadow: 0 10px 26px -18px rgba(42,30,64,.5); cursor: pointer; }
+.bcard-art { position: relative; height: 118px; background: linear-gradient(150deg, var(--c1), var(--c2)); display: flex; align-items: center; justify-content: center; }
+.bcard-art .bcard-img, .bcard-art::after { border-radius: 20px 20px 0 0; }
+.bcard-art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(90% 80% at 0% 100%, rgba(255,255,255,.18), transparent 60%); }
+.bcard-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.bcard-ico { width: 62px; height: 62px; border-radius: 18px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; color: #fff; }
+.bcard-ico svg { width: 36px; height: 36px; }
+.bcard-off { position: absolute; top: 10px; right: 10px; z-index: 1; background: #fff; color: var(--brick, #E4573D); font-weight: 800; font-size: 12px; border-radius: 999px; padding: 4px 10px; }
+.bcard-logos { position: absolute; bottom: -16px; left: 12px; z-index: 2; display: flex; }
+.bcard .b { position: relative; z-index: 1; }
+.bcard-logos img, .bcard-logos span { width: 34px; height: 34px; border-radius: 10px; border: 2px solid #fff; background: #fff; object-fit: cover; margin-inline-start: -8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--purple); box-shadow: 0 3px 8px rgba(0,0,0,.12); }
+.bcard .b { display: flex; flex-direction: column; gap: 4px; padding: 18px 14px 14px; }
+.bcard .b > b { font-size: 15.5px; line-height: 1.4; }
+.bcard .b .sub { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcard-price { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.bcard-price b { font-size: 17px; color: var(--purple); font-family: var(--head); }
+.bcard-price s { font-size: 12.5px; color: var(--muted); }
+.bn-hero { position: relative; overflow: hidden; border-radius: 22px; min-height: 170px; padding: 18px; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 6px; background: linear-gradient(150deg, var(--c1), var(--c2)); }
+.bn-hero > :not(.bcard-img):not(.promo-shade) { position: relative; }
+
+/* عجلة الحظ */
+.wheel-card { width: 100%; display: flex; align-items: center; gap: 14px; border: 0; text-align: right; cursor: pointer; padding: 16px; border-radius: 22px; color: #fff;
+  background: radial-gradient(120% 140% at 100% 0%, #4A3870 0%, #2A1E40 60%), #2A1E40; box-shadow: 0 16px 34px -20px rgba(42,30,64,.8); position: relative; overflow: hidden; }
+.wheel-card::before { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; left: -60px; bottom: -90px; background: rgba(245,166,35,.16); }
+.wheel-card .grow { display: flex; flex-direction: column; gap: 3px; position: relative; }
+.wheel-card b { font-family: var(--head); font-size: 18px; }
+.wheel-card .sub { color: rgba(255,255,255,.85); font-size: 13px; }
+.wheel-kick { align-self: flex-start; font-size: 11px; font-weight: 700; color: #2A1E40; background: #F5A623; border-radius: 999px; padding: 2px 9px; }
+.mini-wheel { position: relative; flex: none; width: 78px; height: 78px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 6px 16px rgba(0,0,0,.3); animation: miniSpin 9s linear infinite; }
+.mini-wheel span { position: absolute; inset: 30%; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #2A1E40; }
+@keyframes miniSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mini-wheel { animation: none; } }
+.wheel-go { position: relative; flex: none; min-width: 46px; height: 46px; border-radius: 999px; background: #F5A623; color: #2A1E40; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
+.wheel-stage { display: flex; justify-content: center; padding: 6px 0 2px; }
+.wheel-wrap { width: min(86vw, 340px); aspect-ratio: 1; filter: drop-shadow(0 18px 30px rgba(42,30,64,.35)); }
+.wheel-svg { width: 100%; height: 100%; display: block; }
+.wh-t { fill: #fff; font: 700 12px var(--head, sans-serif); paint-order: stroke; stroke: rgba(0,0,0,.18); stroke-width: 2px; }
+.mk-prev { width: 120px; height: 68px; border-radius: 12px; overflow: hidden; background: var(--sand-2); display: flex; align-items: center; justify-content: center; }
+.mk-prev img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 028: عروض الفعالية */
+.show-card { flex: 0 0 150px; display: flex; flex-direction: column; gap: 4px; border: 0; background: none; padding: 0; text-align: right; cursor: pointer; color: var(--ink); }
+.show-poster { position: relative; aspect-ratio: 3/4; border-radius: 16px; overflow: hidden; background: linear-gradient(160deg, var(--purple), #3E2A63); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 22px -16px rgba(42,30,64,.6); }
+.show-poster img { width: 100%; height: 100%; object-fit: cover; }
+.show-ph { color: #fff; opacity: .9; }
+.show-ph svg { width: 42px; height: 42px; }
+.show-st { position: absolute; top: 8px; right: 8px; }
+.show-card b { font-size: 14px; line-height: 1.4; margin-top: 4px; }
+.show-card .sub { font-size: 12px; }
+.show-hero { border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, var(--purple), #3E2A63); display: flex; align-items: center; justify-content: center; max-height: 520px; }
+.show-hero img { width: 100%; height: auto; max-height: 520px; object-fit: contain; background: #1A0F1F; }
+.show-hero .show-ph { padding: 60px; }
+
+/* شريط أقسام الإدارة: يتمرر أفقيًا بدل ما تتزاحم الأزرار */
+.seg.seg-scroll { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.seg.seg-scroll::-webkit-scrollbar { display: none; }
+.seg.seg-scroll button { flex: none; padding: 0 14px; white-space: nowrap; scroll-snap-align: start; }

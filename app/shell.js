@@ -333,6 +333,8 @@
     if (S.me && !S.me.profile) { S.authOpen = true; goAuth("profile"); return; }
     S.myGames = [];
     if (S.me) { try { S.myGames = await A.urpc("my_games"); } catch (e) { S.myGames = []; } }
+    S.myProviders = [];
+    if (S.me) { try { S.myProviders = await A.urpc("my_providers"); } catch (e) { S.myProviders = []; } }
     S.authOpen = false;
 
     await loadEvInfo();
@@ -379,6 +381,8 @@
     A.session.del("after");
     if (kind === "buy") { S.tab = "pass"; S.sub = myPassRef() ? null : { name: "checkout" }; }
     else if (kind === "games") { S.tab = "home"; S.sub = { name: "games" }; }
+    else if (kind === "bundle") { S.tab = "home"; S.sub = { name: "bundle", id: A.session.get("bundle") || "" }; A.session.del("bundle"); }
+    else if (kind === "wheel") { S.tab = "home"; S.sub = { name: "wheel" }; }
     else if (kind === "band") { S.tab = "home"; S.sub = { name: "bands", code: A.session.get("band") || "" }; A.session.del("band"); }
     else if (kind === "partner") {
       // شريك: إن كان لديه كشك يفتح «كشكي»، وإلا نموذج المشروع
@@ -429,14 +433,14 @@
   const isOrg = () => orgEvents().length > 0;
   const isAdmin = () => !!(S.me && S.me.shurfa_admin);
   const isOperator = () => !!(S.myGames && S.myGames.length);     // مشغّل اللعبة (صاحب اللعبة أو الماسك لها)
-  const isWorker = () => isStaff() || isOrg() || isOperator();
+  const isWorker = () => isStaff() || isOrg() || isOperator() || isProvider();
   const myName = () => (S.me && S.me.profile && S.me.profile.name) || "";
 
   function tabs() {
     if (isAdmin()) return [["admin", "الإدارة", "shield"], ["home", "الرئيسية", "home"], ["events", "الفعاليات", "compass"], ["pass", "الجواز", "award"], ["account", "حسابي", "user"]];
     // شريط الزائر السفلي: الرئيسية · تذاكري · الجواز · الخريطة · حسابي (الموظف: «عملي» مكان «تذاكري»)
     const t = [["home", "الرئيسية", "home"]];
-    if (isWorker()) { const n = [isStaff(), isOrg(), isOperator()].filter(Boolean).length; t.push(["work", n > 1 ? "عملي" : isStaff() ? "كشكي" : isOrg() ? "الاعتماد" : "لعبتي", "scan"]); }
+    if (isWorker()) { const n = [isStaff(), isOrg(), isOperator(), isProvider()].filter(Boolean).length; t.push(["work", n > 1 ? "عملي" : isStaff() ? "كشكي" : isOrg() ? "الاعتماد" : isOperator() ? "لعبتي" : "القسائم", "scan"]); }
     else t.push(["mine", "تذاكري", "ticket"]);
     t.push(["pass", "الجواز", "award"], ["map", "الخريطة", "map"], ["account", S.me ? "حسابي" : "دخول", "user"]);
     return t;
@@ -483,7 +487,7 @@
 
   function render() {
     clearInterval(refreshT); clearInterval(promoT); cancelAnimationFrame(railRAF);
-    stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null;
+    stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null; onVoucher = null;
     pushNav();
     scr.className = "screen";
     renderBar();
@@ -505,7 +509,7 @@
   function promoHTML(list) {
     S.promoList = list;
     if (!list.length) return "";
-    return `<div class="promo" id="promo"><div class="promo-track" id="promoTrack">${list.map((p, i) => {
+    return `<div class="promo${list.length === 1 ? " one" : ""}" id="promo"><div class="promo-track" id="promoTrack">${list.map((p, i) => {
       const e = evById(p.event_id) || {}, c = e.colors || { from: "#2A1E40", to: "#7B5BA7" };
       const im = p.image || (p.kind === "event" ? e.image : "") || "";
       const kick = p.kind === "event" ? (p.auto ? "فعالية" : "فعالية مميزة") : p.kind === "partner" ? "إعلان · " + evShort(e) : "إعلان";
@@ -552,15 +556,184 @@
       ${isStaff() || isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--teal-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--teal-ink)">${ic(isStaff() ? "scan" : "chart", 22)}</span><span class="grow"><b>${isStaff() ? "واجهة الكشك" : "اعتماد الجوازات"}</b><span class="sub" style="display:block;color:var(--ink)">${isStaff() ? "امسح جوازات الزوار وأضف الأختام" : "امسح رمز الزائر بعد الدفع لتفعيل جوازه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
       ${isOperator() && !isStaff() && !isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--gold-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--gold-ink)">${bi("game")}</span><span class="grow"><b>مشغّل اللعبة</b><span class="sub" style="display:block;color:var(--ink)">امسح تذاكر الزوار: استلم الدفع وسجّل الدخول</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
       ${S.me && S.me.shurfa_admin ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="admin" style="gap:14px;background:var(--purple-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--purple)">${ic("shield", 22)}</span><span class="grow"><b>إدارة شُرفة</b><span class="sub" style="display:block;color:var(--ink)">المنظمون والشركاء والمؤشرات</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      <div id="wheelWrap"></div>
+      <div id="bundlesWrap"></div>
       <div class="pad between"><h3 class="sec-t">الفعاليات والمهرجانات</h3>${evs.length > 1 ? `<span class="sub">${evs.length} فعاليات</span>` : ""}</div>
       <div class="pad stack" style="padding-top:10px">${evs.length ? evs.map((e) => eventCard(e, true, true)).join("") : `<div class="card flat sub">نجهّز فعاليات جديدة، ترقّبها قريبًا.</div>`}</div>
       <div class="sp"></div>`;
     startPromo();
+    loadMarket().then(() => { if (S.tab === "home" && !S.sub) { paintWheelCard(); paintBundles(); } });
     loadPromos().then((l) => {
       if (S.tab !== "home" || S.sub || !l.length) return;
       const w = $("#promoWrap"); if (!w) return;
       w.innerHTML = promoHTML(l); startPromo();
     });
+  }
+
+
+  /* ---------------- باقات شُرفة + عجلة الحظ + القسائم ---------------- */
+  const BCAT = { family: "عائلي", food: "أكل وقهوة", fun: "ترفيه", experience: "تجارب", other: "أخرى" };
+  const PKIND = { cinema: "سينما", cafe: "مقهى", restaurant: "مطعم", experience: "تجربة", service: "خدمة", other: "مزوّد" };
+  const PKIC = { cinema: "ticket", cafe: "coffee", restaurant: "food", experience: "star", service: "gift", other: "gift" };
+  const BCOL = { family: ["#E4573D", "#8E2A17"], food: ["#F5A623", "#9A5B00"], fun: ["#7B5BA7", "#3E2A63"], experience: ["#2CA6A4", "#14524F"], other: ["#4A3870", "#2A1E40"] };
+  const WCOL = ["#7B5BA7", "#F5A623", "#2CA6A4", "#E4573D", "#4A3870", "#E7B04A", "#1E7C7A", "#B5462F"];
+  const offPct = (b) => b.before > 0 ? Math.round((1 - (b.pay_mode === "full" ? b.price : b.after) / b.before) * 100) : 0;
+  const bPrice = (b) => b.pay_mode === "full" ? b.price : b.after;
+  const arDate = (iso) => { try { return new Date(iso).toLocaleDateString("ar-OM", { day: "numeric", month: "long" }); } catch (e) { return ""; } };
+  async function loadMarket() {
+    const [bl, wi] = await Promise.all([A.rpc("list_bundles").catch(() => []), (S.me ? A.urpc("wheel_info") : A.rpc("wheel_info")).catch(() => null)]);
+    S.bundles = Array.isArray(bl) ? bl : []; S.wheel = wi;
+  }
+  function bundleCard(b) {
+    const [c1, c2] = BCOL[b.category] || BCOL.other, off = offPct(b), pv = [...new Set(b.items.map((i) => i.provider))];
+    return `<button class="bcard" data-a="sub" data-name="bundle" data-id="${esc(b.id)}" style="--c1:${c1};--c2:${c2}">
+      <span class="bcard-art">${b.image ? `<span class="bcard-img" style="background-image:url('${esc(img(b.image))}')"></span>` : `<span class="bcard-ico">${bi(PKIC[(b.items[0] || {}).kind] || "gift")}</span>`}
+        ${off > 0 ? `<span class="bcard-off">وفّر ${off}%</span>` : ""}
+        <span class="bcard-logos">${b.items.slice(0, 4).map((i) => i.logo ? `<img src="${esc(img(i.logo))}" alt="">` : `<span>${esc(String(i.provider || "").trim().charAt(0))}</span>`).join("")}</span></span>
+      <span class="b"><b>${esc(b.title)}</b><span class="sub">${esc(pv.join(" · "))}</span>
+        <span class="bcard-price"><b>${fmtPrice(bPrice(b))}</b>${b.before > bPrice(b) ? `<s>${fmtPrice(b.before)}</s>` : ""}${b.left != null && b.left <= 20 ? `<span class="st st-warn">باقي ${b.left}</span>` : ""}</span></span></button>`;
+  }
+  function paintBundles() {
+    const w = $("#bundlesWrap"); if (!w) return;
+    const L = S.bundles || []; if (!L.length) { w.innerHTML = ""; return; }
+    const cats = [...new Set(L.map((b) => b.category))], cur = cats.includes(S.bcat) ? S.bcat : "all";
+    const list = cur === "all" ? L : L.filter((b) => b.category === cur);
+    w.innerHTML = `<div class="pad between"><h3 class="sec-t">باقات شُرفة</h3><span class="sub">سينما · قهوة · مطاعم · تجارب</span></div>
+      ${cats.length > 1 ? `<div class="chips-row hscroll" style="padding-top:10px">${["all", ...cats].map((k) => `<button class="chip${k === cur ? " on" : ""}" data-a="bcat" data-k="${k}">${k === "all" ? "الكل" : BCAT[k] || k}</button>`).join("")}</div>` : ""}
+      <div class="hscroll" style="padding-top:10px">${list.map(bundleCard).join("")}</div><div class="sp"></div>`;
+  }
+  function paintWheelCard() {
+    const w = $("#wheelWrap"); if (!w) return;
+    const W = S.wheel; if (!W || (W.prizes || []).length < 2) { w.innerHTML = ""; return; }
+    const n = W.prizes.length, seg = 360 / n;
+    const cg = W.prizes.map((p, i) => `${p.color || WCOL[i % WCOL.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(",");
+    w.innerHTML = `<div class="pad"><button class="wheel-card" data-a="sub" data-name="wheel">
+        <span class="mini-wheel" style="background:conic-gradient(${cg})"><span></span></span>
+        <span class="grow"><span class="wheel-kick">كل يوم لفّة</span><b>عجلة الحظ اليومية</b>
+          <span class="sub">${W.spun ? (W.voucher ? `فزت اليوم بـ <b>${esc(W.label)}</b> · رجع بكرة` : "حظ أوفر اليوم · رجع بكرة ولف مرة ثانية") : "لف العجلة واربح قسائم من مزوّدينا"}</span></span>
+        <span class="wheel-go">${W.spun ? ic("check", 18, 2.4) : "لف"}</span></button></div><div class="sp"></div>`;
+  }
+  function wheelSVG(P) {
+    const n = P.length, seg = 360 / n, R = 140, C = 150, rad = (d) => (d - 90) * Math.PI / 180;
+    const pt = (d, r) => `${(C + r * Math.cos(rad(d))).toFixed(2)},${(C + r * Math.sin(rad(d))).toFixed(2)}`;
+    return `<svg viewBox="0 0 300 300" class="wheel-svg" aria-hidden="true"><g id="whRot">${P.map((p, i) => {
+      const a0 = i * seg, a1 = a0 + seg, mid = a0 + seg / 2, col = p.color || WCOL[i % WCOL.length];
+      const lab = (p.label || "").length > 16 ? p.label.slice(0, 15) + "…" : p.label;
+      return `<path d="M${C},${C} L${pt(a0, R)} A${R},${R} 0 ${seg > 180 ? 1 : 0} 1 ${pt(a1, R)} Z" fill="${esc(col)}" stroke="#fff" stroke-width="2"/>
+        ${mid > 90 && mid < 270 ? `<text transform="rotate(${mid + 180} ${C} ${C})" x="${C}" y="${C + R - 16}" text-anchor="middle" class="wh-t">${esc(lab)}</text>`
+          : `<text transform="rotate(${mid} ${C} ${C})" x="${C}" y="${C - R + 24}" text-anchor="middle" class="wh-t">${esc(lab)}</text>`}`; }).join("")}
+      <circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#fff" stroke-width="6"/></g>
+      <circle cx="${C}" cy="${C}" r="26" fill="#fff"/><circle cx="${C}" cy="${C}" r="18" fill="#2A1E40"/>
+      <path d="M${C - 13},4 L${C + 13},4 L${C},34 Z" fill="#2A1E40" stroke="#fff" stroke-width="2.5"/></svg>`;
+  }
+  let whRot = 0;
+  async function loadWheel() {
+    const box = $("#whBody"); if (!box) return;
+    await loadMarket();
+    const W = S.wheel; if (!$("#whBody")) return;
+    if (!W || (W.prizes || []).length < 2) { box.innerHTML = `<div class="empty card">${bi("gift")}<b>العجلة متوقفة حاليًا</b><span>نجهّز جوائز جديدة، رجع قريب.</span></div>`; return; }
+    const n = W.prizes.length, seg = 360 / n, k = Math.max(0, W.prizes.findIndex((p) => p.id === W.prize_id));
+    whRot = W.spun ? 360 - (k + 0.5) * seg : 0;
+    box.innerHTML = `<div class="wheel-stage"><div class="wheel-wrap">${wheelSVG(W.prizes)}</div></div>
+      <div id="whMsg" class="stack" style="gap:10px;text-align:center">${wheelMsg(W)}</div>
+      <div class="card flat stack" style="gap:6px"><b style="font-size:14px">كيف تشتغل؟</b><span class="sub">لفّة وحدة لكل حساب في اليوم. إذا فزت تنزل لك قسيمة في «تذاكري»، تعرضها للمزوّد وتستفيد منها قبل انتهاء صلاحيتها.</span></div>`;
+    const g = $("#whRot"); if (g) { g.style.transformOrigin = "150px 150px"; g.style.transform = `rotate(${whRot}deg)`; }
+  }
+  function wheelMsg(W) {
+    if (!S.me) return `<button class="btn btn-cta" data-a="wheel-login">${ic("user", 18)} سجّل دخولك ولف العجلة</button>`;
+    if (!W.spun) return `<button class="btn btn-cta" data-a="wheel-spin" id="whBtn">لف العجلة</button>`;
+    return W.voucher ? `<div class="msg ok">فزت اليوم بـ <b>${esc(W.label)}</b> 🎉 قسيمتك في «تذاكري».</div><button class="btn btn-line" data-a="go-tab" data-tab="mine">افتح قسائمي</button><span class="sub">رجع بكرة ولف مرة ثانية.</span>`
+      : `<div class="msg info">حظ أوفر اليوم. رجع بكرة ولف مرة ثانية 🤞</div>`;
+  }
+  async function spinWheel(b) {
+    const W = S.wheel; if (!W) return;
+    b.disabled = true; b.textContent = "…";
+    let d;
+    try { d = await A.urpc("spin_wheel"); }
+    catch (e) { b.disabled = false; b.textContent = "لف العجلة"; if (e.code === "already_spun") { S.wheel = null; return loadWheel(); } return toast(errMsg(e), "err"); }
+    const n = W.prizes.length, seg = 360 / n, k = Math.max(0, W.prizes.findIndex((p) => p.id === d.prize_id));
+    const jitter = (Math.random() - 0.5) * seg * 0.6, target = 360 - (k + 0.5) * seg + jitter;
+    whRot = whRot - (whRot % 360) + 360 * 6 + ((target % 360) + 360) % 360;
+    const g = $("#whRot"); const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (g) { g.style.transition = reduce ? "none" : "transform 4.8s cubic-bezier(.12,.72,.1,1)"; g.style.transform = `rotate(${whRot}deg)`; }
+    setTimeout(() => {
+      Object.assign(W, { spun: true, prize_id: d.prize_id, label: d.label, voucher: d.voucher });
+      const m = $("#whMsg"); if (m) m.innerHTML = wheelMsg(W);
+      if (d.win) overlay({ k: "ok", icon: "b:gift", title: "مبروك! 🎉", body: `فزت بـ <b>${esc(d.label)}</b>${d.voucher && d.voucher.provider ? ` من <b>${esc(d.voucher.provider)}</b>` : ""}.<br>قسيمتك في «تذاكري»، صالحة لين ${arDate(d.voucher && d.voucher.expires_at)}.`,
+        extra: `<button class="btn btn-cta" data-a="go-tab" data-tab="mine">افتح قسائمي</button>` });
+      else overlay({ k: "gold", icon: "b:star", title: "حظ أوفر", body: "ما حالفك الحظ اليوم. رجع بكرة ولف مرة ثانية 🤞", auto: 5000 });
+    }, reduce ? 300 : 5000);
+  }
+  async function loadBundle(id) {
+    const box = $("#bnBody"); if (!box) return;
+    if (!(S.bundles || []).some((b) => b.id === id)) await loadMarket();
+    const b = (S.bundles || []).find((x) => x.id === id); if (!$("#bnBody")) return;
+    if (!b) { box.innerHTML = `<div class="empty card">${bi("box")}<b>الباقة غير متاحة</b><span>ممكن خلصت أو انتهى وقتها.</span></div>`; return; }
+    const [c1, c2] = BCOL[b.category] || BCOL.other, off = offPct(b), full = b.pay_mode === "full";
+    box.innerHTML = `<div class="bn-hero" style="--c1:${c1};--c2:${c2}">${b.image ? `<span class="bcard-img" style="background-image:url('${esc(img(b.image))}')"></span><span class="promo-shade"></span>` : ""}
+        <span class="promo-kick">${esc(BCAT[b.category] || "باقة")}${off > 0 ? ` · وفّر ${off}%` : ""}</span><b class="promo-t">${esc(b.title)}</b>${b.subtitle ? `<span class="promo-s">${esc(b.subtitle)}</span>` : ""}</div>
+      <h3 class="sec-t">وش في الباقة؟</h3>
+      <div class="card stack" style="gap:0;padding:6px 14px">${b.items.map((i) => `<div class="li" style="gap:12px">${logoTile({ name: i.provider, logo: i.logo }, 44)}
+          <div class="grow"><b style="font-size:14.5px">${i.qty > 1 ? i.qty + " × " : ""}${esc(i.label)}</b><div class="sub">${esc(i.provider)} · ${PKIND[i.kind] || ""}${i.city ? " · " + esc(i.city) : ""}</div></div>
+          ${full ? "" : `<span class="deal-price"><s>${omr(i.before * i.qty)}</s><b>${omr(i.after * i.qty)}</b></span>`}</div>`).join("")}</div>
+      <div class="card stack" style="gap:8px">
+        <div class="between"><span class="muted">قيمتها الأصلية</span><s>${fmtPrice(b.before)}</s></div>
+        <div class="between"><b>${full ? "سعر الباقة" : "تدفع للمزوّدين"}</b><b style="font-size:20px;color:var(--purple)">${fmtPrice(bPrice(b))}</b></div>
+        ${b.before > bPrice(b) ? `<div class="between"><span class="muted">توفيرك</span><b style="color:var(--teal-ink)">${fmtPrice(b.before - bPrice(b))}</b></div>` : ""}
+        <div class="tags"><span class="st st-mute">صالحة ${b.valid_days} يوم من أخذها</span>${b.left != null ? `<span class="st st-warn">باقي ${b.left}</span>` : ""}${b.ends_at ? `<span class="st st-mute">العرض لين ${arDate(b.ends_at)}</span>` : ""}</div></div>
+      ${full ? `<button class="btn btn-cta" disabled>${ic("lock", 18)} الدفع الإلكتروني قريبًا · ${fmtPrice(b.price)}</button><p class="sub" style="text-align:center">نفعّل الدفع داخل التطبيق قريب.</p>`
+        : `<button class="btn btn-cta" data-a="bundle-take" data-id="${esc(b.id)}">خذ الباقة${b.before > b.after ? ` · وفّر ${fmtPrice(b.before - b.after)}` : ""}</button>
+        <div class="card flat stack" style="gap:8px">${[["box", "خذ الباقة مجانًا من هنا"], ["ticket", "تنزل لك قسيمة لكل مزوّد في «تذاكري»"], ["gift", "اعرض القسيمة للمزوّد وادفع له مباشرة بالسعر بعد الخصم"]]
+          .map(([i, t], n) => `<div class="row" style="gap:10px"><span class="ico-tile" style="width:34px;height:34px;background:var(--purple-soft);color:var(--purple)">${bi(i)}</span><span class="grow" style="font-size:13.5px"><b>${n + 1}.</b> ${t}</span></div>`).join("")}</div>`}`;
+  }
+  function voucherCard(v) {
+    return `<div class="card stack ticket" style="gap:10px">
+      <div class="between"><span class="row" style="gap:10px">${logoTile({ name: v.provider, logo: v.logo }, 40)}<span><b>${esc(v.provider || "")}</b><span class="sub" style="display:block">${v.source === "wheel" ? "من عجلة الحظ 🎡" : esc(v.bundle || "باقة شُرفة")}</span></span></span><span class="st st-ok">صالحة</span></div>
+      <div class="row" style="gap:14px;align-items:center"><div class="tqr vqr" data-code="${esc(v.code)}"></div>
+        <div class="stack grow" style="gap:6px"><b>${v.qty > 1 ? v.qty + " × " : ""}${esc(v.label)}</b>
+          ${v.after != null && v.before != null && v.before > v.after ? `<span class="deal-price"><s>${omr(v.before * v.qty)}</s><b>${omr(v.after * v.qty)}</b></span>` : ""}
+          <span class="pp-code" style="font-size:13px;letter-spacing:2px;color:var(--muted)">${esc(v.code)}</span>
+          <span class="sub">اعرضها للمزوّد${v.after ? " وادفع له مباشرة" : ""} · صالحة لين ${arDate(v.expires_at)}</span></div></div></div>`;
+  }
+
+  /* ---------- موظف المزوّد: مسح القسائم ---------- */
+  const isProvider = () => !!(S.myProviders && S.myProviders.length);
+  function renderProvider(sw) {
+    const L = S.myProviders || [];
+    if (!S.work.prov || !L.find((p) => p.id === S.work.prov)) S.work.prov = L[0].id;
+    const p = L.find((x) => x.id === S.work.prov);
+    onVoucher = provVoucher;
+    onScan = () => showRes("warn", "award", "هذا جواز رقمي", "هنا تمسح <b>قسائم شُرفة</b> بس. اطلب من الزائر يفتح «تذاكري» ويعرض القسيمة.", scanNextBtn(), 6000);
+    scr.innerHTML = `<div class="ohead" style="background:linear-gradient(150deg,#1E7C7A,#14524F)">${sw}
+        <div class="between"><div><div style="font-size:12.5px;opacity:.85">مزوّد في شُرفة · ${esc(firstName(myName()))}</div><h2>${esc(p.name)}</h2></div></div>
+        ${L.length > 1 ? `<select data-c="prov-pick" aria-label="المزوّد">${L.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : ""}</div>
+      <div class="pad stack" style="padding-top:16px">
+        ${scanUI("امسح قسيمة الزائر", "تحقق من القسيمة · استخدمها")}
+        <div class="kpis3"><div><b class="num">${p.today_used || 0}</b><span>قسائم اليوم</span></div></div>
+        <p class="sub" style="text-align:center">الزائر يعرض القسيمة من «تذاكري». تأكد من العنصر، واستلم منه السعر بعد الخصم، وبعدها اضغط «استخدم القسيمة».</p></div>`;
+  }
+  async function provVoucher(code) {
+    try {
+      const d = await A.urpc("provider_voucher", { p_provider: S.work.prov, p_code: code, p_use: false });
+      showRes("ok", "b:gift", d.label, `${d.qty > 1 ? `الكمية: <b>${d.qty}</b><br>` : ""}${d.after != null && d.before != null ? `يدفع لك: <b>${fmtPrice(d.after * d.qty)}</b>${d.before > d.after ? ` بدل ${fmtPrice(d.before * d.qty)}` : ""}<br>` : ""}${d.name ? `الزائر: <b>${esc(d.name)}</b><br>` : ""}<span class="sub">${d.source === "wheel" ? "جائزة من عجلة الحظ" : "من باقات شُرفة"}</span>`,
+        `<button class="btn btn-cta" data-a="v-use" data-code="${esc(d.code)}">استخدم القسيمة</button>`);
+    } catch (e) { showRes("err", "x", errMsg(e), e.code === "voucher_other_provider" ? "اطلب من الزائر يستخدمها عند المزوّد المكتوب اسمه فيها." : "", scanNextBtn(), 7000); }
+  }
+
+  /* ---------- عروض الفعالية في التطبيق ---------- */
+  async function loadEvShows() {
+    if (S.evShows && S.evShows.ev === EV) return S.evShows.list;
+    let l = []; try { l = await A.rpc("list_event_shows", { p_event: EV }); } catch (e) { l = []; }
+    S.evShows = { ev: EV, list: Array.isArray(l) ? l : [] }; return S.evShows.list;
+  }
+  function paintEvShows() {
+    const w = $("#showsWrap"); if (!w) return;
+    const L = (S.evShows && S.evShows.list) || []; if (!L.length) { w.innerHTML = ""; return; }
+    w.innerHTML = `<div class="pad between"><h3 class="sec-t">العروض</h3><span class="sub">${L.length} ${L.length === 1 ? "عرض" : L.length === 2 ? "عرضان" : L.length <= 10 ? "عروض" : "عرضًا"}</span></div>
+      <div class="hscroll" style="padding-top:10px">${L.map((x) => `<button class="show-card" data-a="sub" data-name="show" data-id="${esc(x.id)}">
+          <span class="show-poster">${x.poster ? `<img src="${esc(img(x.poster))}" alt="" loading="lazy">` : `<span class="show-ph">${bi("ticket")}</span>`}
+            ${x.status !== "scheduled" ? `<span class="st ${SH_ST[x.status][1]} show-st">${SH_ST[x.status][0]}</span>` : x.kind !== "show" ? `<span class="st st-glass show-st">${esc(SH_KIND[x.kind])}</span>` : ""}</span>
+          <b>${esc(x.title)}</b><span class="sub">${x.date ? esc(arDay(x.date)) : "الموعد يُعلن"}${x.time ? " · " + esc(arTime(x.time)) : ""}</span></button>`).join("")}</div><div class="sp"></div>`;
   }
 
   /* ---------------- صفحة الفعالية ---------------- */
@@ -605,6 +778,7 @@
       <div class="sp"></div>
       ${canSell() || ref ? `<div class="pad">${passCard}</div><div class="sp"></div>` : ""}
       ${lostCard}
+      <div id="showsWrap"></div>
       <div id="railWrap"></div>
       ${services.length ? `<div class="pad"><h3 class="sec-t">خدمات الفعالية</h3></div>
       <div class="hscroll" style="padding-top:10px">${services.map((s) => `${s.href ? `<a class="svc" href="${esc(s.href)}">` : `<button class="svc" ${s.a}>`}
@@ -619,6 +793,7 @@
       ${others.length ? `<div class="pad between"><h3 class="sec-t">فعاليات أخرى في شُرفة</h3><button class="linkbtn" data-a="go-tab" data-tab="home">الكل</button></div>
       <div class="hscroll" style="padding-top:8px">${others.map((e) => eventCard(e, false, true)).join("")}</div><div class="sp"></div>` : ""}`;
 
+    loadEvShows().then(paintEvShows);
     loadStalls().then(() => {
       const w = $("#railWrap"); if (!w) return;
       const list = S.stalls || [];
@@ -642,7 +817,7 @@
   }
 
   /* ---------- شريط شعارات الشركاء (يتحرك تلقائيًا ويمكن سحبه) ---------- */
-  const initials = (n) => String(n || "").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join("");
+  const initials = (n) => String(n || "").trim().charAt(0);   // حرف واحد: الحروف العربية تتصل لو جمعناها
   const logoTile = (s, size = 64) => s.logo
     ? `<img src="${esc(s.logo)}" alt="" loading="lazy" style="width:${size}px;height:${size}px;border-radius:${size / 4}px;object-fit:cover;background:#fff">`
     : `<span style="width:${size}px;height:${size}px;border-radius:${size / 4}px;display:flex;align-items:center;justify-content:center;background:var(--gold-soft);color:var(--gold-ink);font-weight:700;font-size:${size / 3}px">${esc(initials(s.name))}</span>`;
@@ -914,7 +1089,7 @@
 
   /* ---------------- الماسح (مشترك: الكشك والمنظم) ---------------- */
   /* قراءة واحدة لكل فتح للكاميرا: أول قراءة صحيحة توقف الكاميرا فورًا وتظهر النتيجة في نافذة واضحة */
-  let scanner = null, scanBusy = false, scanLock = false, lastScan = { code: "", at: 0 }, onScan = null, onBand = null, onTicket = null, onBandOrder = null;
+  let scanner = null, scanBusy = false, scanLock = false, lastScan = { code: "", at: 0 }, onScan = null, onBand = null, onTicket = null, onBandOrder = null, onVoucher = null;
   async function stopScanner() {
     const sc = scanner; scanner = null;
     if (sc) {
@@ -955,6 +1130,13 @@
   }
   function scanned(raw, fromCam) {
     const txt = String(raw || "").trim();
+    const vm = txt.match(/^SHURFA-V:([A-Za-z0-9]{11})$/i) || (/^[A-Za-z0-9]{11}$/.test(txt) ? [0, txt] : null);
+    if (vm) {
+      const vc = vm[1].toUpperCase();
+      if (!onVoucher) return showRes("warn", "b:gift", "هذه قسيمة شُرفة", "يستخدمها الزائر عند <b>المزوّد</b> المكتوب فيها.", fromCam ? scanNextBtn() : "", 7000);
+      overlay({ k: "wait", icon: "scan", title: "جارٍ قراءة القسيمة…", body: `<b dir="ltr">${esc(vc)}</b>` });
+      return onVoucher(vc);
+    }
     const bm = txt.match(/[?&]band=([A-Za-z0-9]{10})/) || (/^[A-Za-z0-9]{10}$/.test(txt) ? [0, txt] : null);
     if (bm) {
       const bc = bm[1].toUpperCase();
@@ -1007,7 +1189,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#ovl") && !$("#ovl .r-wait")) closeOverlay(); });
   const scanUI = (label, sub) => `<div id="reader" hidden></div>
     <button class="otile" data-a="scan-toggle" id="scanBtn" data-label="${esc(label)}"><span class="ico-tile" style="background:rgba(250,246,240,.14);color:var(--cream)">${ic("scan", 26)}</span><span class="grow"><b style="font-size:18px">${esc(label)}</b><span style="display:block;font-size:12.5px;opacity:.85">${esc(sub)}</span></span></button>
-    <form class="manual" data-f="manual"><input class="input" id="manualCode" maxlength="10" placeholder="أو أدخل الرمز" aria-label="رمز الجواز" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">تحقق</button></form>
+    <form class="manual" data-f="manual"><input class="input" id="manualCode" maxlength="20" placeholder="أو أدخل الرمز" aria-label="رمز الجواز" autocomplete="off"><button class="btn btn-dark btn-sm" type="submit">تحقق</button></form>
     <div id="scanRes"></div>`;
   function showRes(k, icon, title, body, extra = "", auto = 0, onClose = null) {
     overlay({ k, icon, title, body, extra, auto, onClose });
@@ -1017,12 +1199,13 @@
   /* ---------------- عملي: الكشك + المنظم ---------------- */
   function renderWork() {
     const W = S.work;
-    const modes = [isStaff() && ["stall", "كشكي"], isOrg() && ["org", "اعتماد الجوازات"], isOperator() && ["game", "لعبتي"]].filter(Boolean);
+    const modes = [isStaff() && ["stall", "كشكي"], isOrg() && ["org", "اعتماد الجوازات"], isOperator() && ["game", "لعبتي"], isProvider() && ["prov", "القسائم"]].filter(Boolean);
     if (!modes.some((m) => m[0] === W.mode)) W.mode = modes[0][0];
     const sw = modes.length > 1 ? `<div class="seg" role="group" aria-label="الواجهة" style="background:rgba(250,246,240,.12)">
       ${modes.map(([k, l]) => `<button data-a="work-mode" data-k="${k}" aria-pressed="${W.mode === k}">${l}</button>`).join("")}</div>` : "";
     if (W.mode === "org") return renderOrg(sw);
     if (W.mode === "game") return renderOperator(sw);
+    if (W.mode === "prov") return renderProvider(sw);
 
     const ok = approvedStalls();
     if (!ok.length) {
@@ -1177,7 +1360,7 @@
     const t = S.adminTab || "content", evs = allEvents(), cur = adminEv();
     scr.innerHTML = `<div class="ohead" style="background:linear-gradient(150deg,#5F4486,#7B5BA7)"><div class="between"><div><div style="font-size:12.5px;opacity:.85">إدارة شُرفة</div><h2>${esc(((evById(cur) || {}).name || cur).split("—")[0].trim())}</h2></div></div>
         <div class="chips">${evs.map((e) => `<button data-a="admin-ev" data-id="${esc(e.id)}" aria-pressed="${e.id === cur}"${e.visible ? "" : ' style="opacity:.65"'}>${e.visible ? "" : ic("lock", 14) + " "}${esc(e.name.split("—")[0].trim())}${e.visible ? "" : " · مخفية"}</button>`).join("")}<button data-a="admin-new-ev">+ فعالية</button></div>
-        <div class="seg" role="group" aria-label="الأقسام" style="background:rgba(250,246,240,.14)">${[["content", "المحتوى"], ["games", "الألعاب"], ["packages", "الباقات"], ["orgs", "المنظمون"], ["partners", "الشركاء"], ["promos", "الإعلانات"], ["stats", "المؤشرات"], ["security", "الأمان"]].map(([k, l]) => `<button data-a="admin-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div></div>
+        <div class="seg seg-scroll" role="group" aria-label="الأقسام" style="background:rgba(250,246,240,.14)">${[["content", "المحتوى"], ["shows", "العروض"], ["games", "الألعاب"], ["packages", "الباقات"], ["orgs", "المنظمون"], ["partners", "الشركاء"], ["promos", "الإعلانات"], ["market", "الباقات والعجلة"], ["stats", "المؤشرات"], ["security", "الأمان"]].map(([k, l]) => `<button data-a="admin-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div></div>
       <div class="pad stack wrap-md" style="padding-top:16px" id="pfBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`;
     if (t === "content") renderEventForm(S.newEvent ? null : cur);
     else if (t === "orgs") loadPlatform();
@@ -1186,6 +1369,8 @@
     else if (t === "packages") loadPackagesAdmin(cur);
     else if (t === "security") loadSecurity();
     else if (t === "promos") loadPromosAdmin();
+    else if (t === "market") loadMarketAdmin();
+    else if (t === "shows") loadShowsAdmin(cur);
     else loadAdminStats();
   }
   const media = {};
@@ -1401,6 +1586,154 @@
       title: f.title.value.trim(), subtitle: f.subtitle.value.trim(), image: f.image.value, link: k === "custom" ? f.link.value.trim() : null, cta: f.cta.value.trim(),
       starts_at: d(f.starts_at.value), ends_at: d(f.ends_at.value, true), sort: +f.sort.value || 100, active: f.active.checked };
   };
+  /* ---------- إدارة: المزوّدون + باقات شُرفة + عجلة الحظ ---------- */
+  const mkOMR = (b) => b == null || b === "" ? "" : (b / 1000).toString();
+  const mkBaisa = (v) => { const x = String(v || "").trim(); if (x === "") return null; const n = toBaisa(x); return isFinite(n) ? n : null; };
+  async function loadMarketAdmin() {
+    const el = $("#pfBody"); if (!el) return;
+    el.innerHTML = `<div class="skel"></div><div class="skel"></div>`;
+    try {
+      const [pv, bu, wh] = await Promise.all([A.urpc("admin_list_providers"), A.urpc("admin_list_bundles"), A.urpc("admin_list_wheel")]);
+      S.mk = { pv: pv || [], bu: bu || [], wh: wh || { prizes: [], spins_today: 0 } };
+    } catch (e) { el.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; return; }
+    paintMarketAdmin();
+  }
+  function paintMarketAdmin() {
+    const el = $("#pfBody"); if (!el || !S.mk) return;
+    const t = S.mkTab || "prov", E = S.mkEdit, M = S.mk;
+    const provOpts = (sel, none) => (none ? `<option value="">${none}</option>` : "") + M.pv.map((p) => `<option value="${esc(p.id)}" ${sel === p.id ? "selected" : ""}>${esc(p.name)}${p.active ? "" : " (متوقف)"}</option>`).join("");
+    const upl = (id, val, label) => `<div class="field"><label>${label}</label><div class="row" style="gap:12px"><span id="${id}-prev" class="mk-prev">${val ? `<img src="${esc(img(val))}" alt="">` : '<span class="sub">بدون</span>'}</span>
+        <label class="btn btn-line btn-sm" style="width:auto">${ic("edit", 16)} ارفع صورة<input type="file" accept="image/png,image/jpeg,image/webp" data-up="${id}" hidden></label></div><input type="hidden" name="${id === "mk-logo" ? "logo" : "image"}" value="${esc(val || "")}"></div>`;
+    let body = "";
+    if (t === "prov") {
+      const v = E && E.type === "prov" ? E.o : null;
+      body = (v ? `<form class="card stack" data-f="mk-prov" novalidate style="gap:12px;border:1.5px solid var(--purple)"><b>${v.id ? "تعديل مزوّد" : "مزوّد جديد"}</b>
+          <div class="field"><label for="mk-n">الاسم</label><input class="input" id="mk-n" name="name" maxlength="60" value="${esc(v.name || "")}" required></div>
+          <div class="row" style="gap:10px"><div class="field grow"><label for="mk-k">النوع</label><select class="input" id="mk-k" name="kind">${Object.entries(PKIND).map(([k, l]) => `<option value="${k}" ${v.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+            <div class="field grow"><label for="mk-c">المدينة</label><input class="input" id="mk-c" name="city" maxlength="60" value="${esc(v.city || "")}"></div></div>
+          <div class="field"><label for="mk-d">وصف قصير</label><input class="input" id="mk-d" name="description" maxlength="300" value="${esc(v.description || "")}"></div>
+          ${upl("mk-logo", v.logo, "الشعار")}
+          <div class="field"><label for="mk-s">بريد موظفي المزوّد <small class="sub">(كل بريد في سطر · يمسحون القسائم من حسابهم)</small></label><textarea class="input" id="mk-s" name="staff" rows="3" dir="ltr">${esc((v.staff || []).join("\n"))}</textarea></div>
+          <label class="check"><input type="checkbox" name="active" ${v.active === false ? "" : "checked"}> <span>نشط</span></label>
+          <div id="mk-msg"></div><div class="row" style="gap:10px"><button class="btn btn-cta" type="submit">حفظ</button><button type="button" class="btn btn-line" data-a="mk-cancel" style="width:auto">إلغاء</button></div></form>`
+        : `<button class="btn btn-dark" data-a="mk-new" data-k="prov">${ic("users", 18)} مزوّد جديد</button>`)
+        + (M.pv.length ? M.pv.map((p) => `<div class="card row" style="gap:12px">${logoTile({ name: p.name, logo: p.logo }, 44)}<div class="grow"><b>${esc(p.name)}</b> ${p.active ? "" : '<span class="st st-mute">متوقف</span>'}
+            <div class="sub">${PKIND[p.kind] || ""}${p.city ? " · " + esc(p.city) : ""} · ${(p.staff || []).length} موظف · ${p.used || 0} قسيمة مستخدمة</div></div>
+            <button class="btn btn-line btn-sm" style="width:auto" data-a="mk-edit" data-k="prov" data-id="${esc(p.id)}">${ic("edit", 16)}</button></div>`).join("") : `<div class="empty card">أضف أول مزوّد (سينما، مقهى، مطعم...) قبل الباقات.</div>`);
+    } else if (t === "bundles") {
+      const v = E && E.type === "bundle" ? E.o : null;
+      const items = v ? (v.items && v.items.length ? v.items : [{}]) : [];
+      body = (v ? `<form class="card stack" data-f="mk-bundle" novalidate style="gap:12px;border:1.5px solid var(--purple)"><b>${v.id ? "تعديل باقة" : "باقة جديدة"}</b>
+          <div class="field"><label for="mk-t">اسم الباقة</label><input class="input" id="mk-t" name="title" maxlength="60" value="${esc(v.title || "")}" placeholder="مثال: سهرة سينما وقهوة" required></div>
+          <div class="field"><label for="mk-st">سطر وصف</label><input class="input" id="mk-st" name="subtitle" maxlength="140" value="${esc(v.subtitle || "")}"></div>
+          <div class="row" style="gap:10px"><div class="field grow"><label for="mk-cat">التصنيف</label><select class="input" id="mk-cat" name="category">${Object.entries(BCAT).map(([k, l]) => `<option value="${k}" ${v.category === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+            <div class="field grow"><label for="mk-pm">الدفع</label><select class="input" id="mk-pm" name="pay_mode"><option value="voucher" ${v.pay_mode !== "full" ? "selected" : ""}>قسائم: يدفع لكل مزوّد</option><option value="full" ${v.pay_mode === "full" ? "selected" : ""}>سعر كامل لشُرفة (قريبًا)</option></select></div></div>
+          ${upl("mk-img", v.image, "صورة الباقة (اختياري)")}
+          <b style="font-size:14px">عناصر الباقة</b>
+          <div id="mk-items" class="stack" style="gap:10px">${items.map((i) => `<div class="mk-item card flat stack" style="gap:8px">
+              <div class="row" style="gap:8px"><select class="input grow" name="i_prov">${provOpts(i.provider_id)}</select><button type="button" class="iconbtn" data-a="mk-item-del" aria-label="حذف">${ic("x", 18)}</button></div>
+              <input class="input" name="i_label" maxlength="80" placeholder="العنصر: تذكرة سينما 2D" value="${esc(i.label || "")}">
+              <div class="row" style="gap:8px"><label class="field grow"><span class="sub">الأصلي (ر.ع)</span><input class="input" name="i_before" inputmode="decimal" placeholder="3.5" value="${mkOMR(i.before)}"></label>
+                <label class="field grow"><span class="sub">بعد الخصم (ر.ع)</span><input class="input" name="i_after" inputmode="decimal" placeholder="2.5" value="${mkOMR(i.after)}"></label>
+                <label class="field" style="width:72px"><span class="sub">الكمية</span><input class="input" name="i_qty" type="number" min="1" max="10" value="${i.qty || 1}"></label></div></div>`).join("")}</div>
+          <button type="button" class="btn btn-line btn-sm" data-a="mk-item-add" style="width:auto">+ عنصر</button>
+          <div class="row" style="gap:10px"><div class="field grow"><label for="mk-pr">سعر الباقة (ر.ع، للدفع الكامل)</label><input class="input" id="mk-pr" name="price" inputmode="decimal" value="${mkOMR(v.price)}"></div>
+            <div class="field" style="width:110px"><label for="mk-vd">صلاحية (يوم)</label><input class="input" id="mk-vd" name="valid_days" type="number" min="1" max="365" value="${v.valid_days || 14}"></div>
+            <div class="field" style="width:110px"><label for="mk-sk">الكمية المتاحة</label><input class="input" id="mk-sk" name="stock" type="number" min="1" value="${v.stock ?? ""}" placeholder="بدون حد"></div></div>
+          <div class="row" style="gap:10px"><div class="field grow"><label for="mk-a">يبدأ</label><input class="input" type="date" id="mk-a" name="starts_at" value="${omanDate(v.starts_at)}"></div>
+            <div class="field grow"><label for="mk-b">ينتهي</label><input class="input" type="date" id="mk-b" name="ends_at" value="${omanDate(v.ends_at)}"></div>
+            <div class="field" style="width:90px"><label for="mk-o">الترتيب</label><input class="input" type="number" id="mk-o" name="sort" min="0" max="999" value="${v.sort ?? 100}"></div></div>
+          <label class="check"><input type="checkbox" name="active" ${v.active === false ? "" : "checked"}> <span>ظاهرة للزوار</span></label>
+          <div id="mk-msg"></div><div class="row" style="gap:10px"><button class="btn btn-cta" type="submit">حفظ الباقة</button><button type="button" class="btn btn-line" data-a="mk-cancel" style="width:auto">إلغاء</button></div></form>`
+        : M.pv.length ? `<button class="btn btn-dark" data-a="mk-new" data-k="bundle">${bi("box")} باقة جديدة</button>` : `<div class="msg info">أضف مزوّدين أول من تبويب «المزوّدون».</div>`)
+        + M.bu.map((b) => `<div class="card stack" style="gap:6px"><div class="between"><b>${esc(b.title)}</b>${!b.active ? '<span class="st st-mute">متوقفة</span>' : b.live ? '<span class="st st-ok">ظاهرة</span>' : '<span class="st st-warn">مجدولة / خلصت</span>'}</div>
+            <span class="sub">${b.items.length} عناصر · ${b.pay_mode === "full" ? "سعر كامل " + fmtPrice(b.price) : "تدفع " + fmtPrice(b.after) + " بدل " + fmtPrice(b.before)} · أخذها ${b.taken} · استُخدم ${b.used} قسيمة${b.stock ? ` · من ${b.stock}` : ""}</span>
+            <button class="btn btn-line btn-sm" style="width:auto;align-self:flex-start" data-a="mk-edit" data-k="bundle" data-id="${esc(b.id)}">${ic("edit", 16)} تعديل</button></div>`).join("");
+    } else {
+      const v = E && E.type === "prize" ? E.o : null, P = M.wh.prizes || [];
+      const tot = P.filter((x) => x.active).reduce((a, x) => a + x.weight, 0) || 1;
+      body = `<div class="card flat sub">لفّات اليوم: <b>${M.wh.spins_today || 0}</b>. العجلة تظهر في الرئيسية لما يكون فيها جائزتين نشطة أو أكثر. «الوزن» يحدد نسبة الفوز، و«الحد اليومي» أقصى عدد للجائزة في اليوم.</div>`
+        + (v ? `<form class="card stack" data-f="mk-prize" novalidate style="gap:12px;border:1.5px solid var(--purple)"><b>${v.id ? "تعديل جائزة" : "جائزة جديدة"}</b>
+          <div class="field"><label for="mk-pp">المزوّد</label><select class="input" id="mk-pp" name="provider_id">${provOpts(v.provider_id, "بدون جائزة (حظ أوفر)")}</select></div>
+          <div class="field"><label for="mk-pl">النص على العجلة</label><input class="input" id="mk-pl" name="label" maxlength="60" value="${esc(v.label || "")}" placeholder="مثال: قهوة مجانية" required></div>
+          <div class="row" style="gap:8px"><div class="field grow"><label for="mk-pb">السعر الأصلي (ر.ع)</label><input class="input" id="mk-pb" name="before" inputmode="decimal" value="${mkOMR(v.before)}"></div>
+            <div class="field grow"><label for="mk-pa">بعد الجائزة (ر.ع)</label><input class="input" id="mk-pa" name="after" inputmode="decimal" value="${mkOMR(v.after)}" placeholder="0 = مجاني"></div></div>
+          <div class="row" style="gap:8px"><div class="field grow"><label for="mk-pw">الوزن</label><input class="input" id="mk-pw" name="weight" type="number" min="1" max="1000" value="${v.weight || 10}"></div>
+            <div class="field grow"><label for="mk-pc">الحد اليومي</label><input class="input" id="mk-pc" name="daily_cap" type="number" min="1" value="${v.daily_cap ?? ""}" placeholder="بدون حد"></div>
+            <div class="field grow"><label for="mk-pv">صلاحية (يوم)</label><input class="input" id="mk-pv" name="valid_days" type="number" min="1" max="90" value="${v.valid_days || 7}"></div></div>
+          <div class="row" style="gap:8px"><div class="field"><label for="mk-pcol">اللون</label><input class="input" id="mk-pcol" name="color" type="color" value="${esc(v.color || WCOL[P.length % WCOL.length])}" style="width:72px;padding:4px"></div>
+            <div class="field" style="width:90px"><label for="mk-ps">الترتيب</label><input class="input" id="mk-ps" name="sort" type="number" value="${v.sort ?? 100}"></div></div>
+          <label class="check"><input type="checkbox" name="active" ${v.active === false ? "" : "checked"}> <span>نشطة</span></label>
+          <div id="mk-msg"></div><div class="row" style="gap:10px"><button class="btn btn-cta" type="submit">حفظ الجائزة</button><button type="button" class="btn btn-line" data-a="mk-cancel" style="width:auto">إلغاء</button></div></form>`
+        : `<button class="btn btn-dark" data-a="mk-new" data-k="prize">${bi("gift")} جائزة جديدة</button>`)
+        + P.map((w) => `<div class="card row" style="gap:12px"><span style="width:22px;height:22px;border-radius:7px;flex:none;background:${esc(w.color || "#7B5BA7")}"></span>
+            <div class="grow"><b>${esc(w.label)}</b> ${w.active ? "" : '<span class="st st-mute">متوقفة</span>'}<div class="sub">${w.provider ? esc(w.provider) : "حظ أوفر"} · فرصة ${w.active ? Math.round(w.weight / tot * 100) : 0}% · اليوم ${w.today || 0}${w.daily_cap ? " من " + w.daily_cap : ""}</div></div>
+            <button class="btn btn-line btn-sm" style="width:auto" data-a="mk-edit" data-k="prize" data-id="${esc(w.id)}">${ic("edit", 16)}</button>
+            <button class="btn btn-line btn-sm" style="width:auto;color:var(--err)" data-a="mk-del" data-id="${esc(w.id)}">${ic("trash", 16)}</button></div>`).join("");
+    }
+    el.innerHTML = `<div class="seg" role="group" aria-label="القسم">${[["prov", "المزوّدون"], ["bundles", "الباقات"], ["wheel", "عجلة الحظ"]].map(([k, l]) => `<button data-a="mk-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div>${body}`;
+    el.querySelectorAll("input[data-up]").forEach((fi) => fi.addEventListener("change", async () => {
+      const file = fi.files && fi.files[0]; if (!file) return;
+      const id = fi.dataset.up, f = fi.closest("form"), m = $("#mk-msg"); m.innerHTML = `<div class="msg info">جارٍ رفع الصورة…</div>`;
+      try { const u = await uploadLogo(file, id === "mk-logo" ? 400 : 1200); f.querySelector(`input[name=${id === "mk-logo" ? "logo" : "image"}]`).value = u; $("#" + id + "-prev").innerHTML = `<img src="${esc(u)}" alt="">`; m.innerHTML = ""; }
+      catch (e) { m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+    }));
+  }
+  /* ---------- إدارة: عروض الفعالية (مسرحيات، حفلات، أمسيات) ---------- */
+  const SH_KIND = { show: "عرض", opening: "عرض الافتتاح", closing: "عرض الختام", workshop: "ورشة", other: "فعالية مصاحبة" };
+  const SH_ST = { scheduled: ["مجدول", "st-ok"], soldout: ["اكتملت المقاعد", "st-warn"], cancelled: ["ملغي", "st-mute"] };
+  const arDay = (d) => { try { return new Date(d + "T12:00:00").toLocaleDateString("ar-OM", { weekday: "long", day: "numeric", month: "long" }); } catch (e) { return d || ""; } };
+  const arTime = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "صباحًا" : "مساءً"}`; };
+  async function loadShowsAdmin(ev) {
+    const el = $("#pfBody"); if (!el) return;
+    el.innerHTML = `<div class="skel"></div><div class="skel"></div>`;
+    try { S.shList = await A.urpc("admin_list_shows", { p_event: ev }); S.shEv = ev; }
+    catch (e) { el.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; return; }
+    paintShowsAdmin();
+  }
+  function paintShowsAdmin() {
+    const el = $("#pfBody"); if (!el) return;
+    const L = S.shList || [], v = S.shEdit;
+    const form = v ? `<form class="card stack" data-f="show" novalidate style="gap:12px;border:1.5px solid var(--purple)"><b>${v.id ? "تعديل العرض" : "عرض جديد"}</b>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <label class="media-box" style="width:110px;aspect-ratio:3/4;flex:none;cursor:pointer" title="البوستر">${v.poster ? `<img src="${esc(img(v.poster))}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="sub" style="text-align:center">بوستر العرض<br>(طولي)</span>'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" id="sh-file" hidden></label>
+          <div class="stack grow" style="gap:10px"><div class="field"><label for="sh-t">اسم العرض</label><input class="input" id="sh-t" name="title" maxlength="80" value="${esc(v.title || "")}" required></div>
+            <div class="field"><label for="sh-k">النوع</label><select class="input" id="sh-k" name="kind">${Object.entries(SH_KIND).map(([k, l]) => `<option value="${k}" ${(v.kind || "show") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div></div>
+        <input type="hidden" name="poster" value="${esc(v.poster || "")}">
+        <div class="row" style="gap:10px"><div class="field grow"><label for="sh-tr">الفرقة</label><input class="input" id="sh-tr" name="troupe" maxlength="80" value="${esc(v.troupe || "")}"></div>
+          <div class="field grow"><label for="sh-d">الإخراج</label><input class="input" id="sh-d" name="director" maxlength="80" value="${esc(v.director || "")}"></div></div>
+        <div class="row" style="gap:10px"><div class="field grow"><label for="sh-dt">اليوم</label><input class="input" type="date" id="sh-dt" name="date" value="${esc(v.date || "")}"></div>
+          <div class="field grow"><label for="sh-tm">الوقت</label><input class="input" type="time" id="sh-tm" name="time" value="${esc(v.time || "")}"></div></div>
+        <div class="row" style="gap:10px"><div class="field grow"><label for="sh-v">المكان / القاعة</label><input class="input" id="sh-v" name="venue" maxlength="120" value="${esc(v.venue || "")}"></div>
+          <div class="field" style="width:96px"><label for="sh-du">المدة (دقيقة)</label><input class="input" type="number" id="sh-du" name="duration" min="5" max="600" value="${v.duration ?? ""}"></div>
+          <div class="field" style="width:96px"><label for="sh-a">العمر</label><input class="input" id="sh-a" name="age" maxlength="30" value="${esc(v.age || "")}" placeholder="+12"></div></div>
+        <div class="field"><label for="sh-ds">نبذة العرض</label><textarea class="input" id="sh-ds" name="description" rows="4" maxlength="1500">${esc(v.description || "")}</textarea></div>
+        <div class="field"><label for="sh-c">فريق العمل <small class="sub">(اختياري)</small></label><textarea class="input" id="sh-c" name="cast" rows="2" maxlength="800" placeholder="تأليف: … · تمثيل: … · سينوغرافيا: …">${esc(v.cast || "")}</textarea></div>
+        <div class="field"><label for="sh-u">رابط الحجز <small class="sub">(اختياري · https)</small></label><input class="input" id="sh-u" name="ticket_url" dir="ltr" maxlength="500" value="${esc(v.ticket_url || "")}" placeholder="https://"></div>
+        <div class="row" style="gap:10px"><div class="field grow"><label for="sh-s">الحالة</label><select class="input" id="sh-s" name="status">${Object.entries(SH_ST).map(([k, [l]]) => `<option value="${k}" ${(v.status || "scheduled") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div class="field" style="width:96px"><label for="sh-o">الترتيب</label><input class="input" type="number" id="sh-o" name="sort" min="0" max="999" value="${v.sort ?? 100}"></div></div>
+        <label class="check"><input type="checkbox" name="published" ${v.published === false ? "" : "checked"}> <span>منشور للزوار</span></label>
+        <div id="sh-msg"></div><div class="row" style="gap:10px"><button class="btn btn-cta" type="submit">حفظ العرض</button><button type="button" class="btn btn-line" data-a="sh-cancel" style="width:auto">إلغاء</button></div></form>` : "";
+    el.innerHTML = `<div class="card flat sub">عروض «${esc(((evById(S.shEv) || {}).name || S.shEv).split("—")[0].trim())}»: تظهر في صفحة الفعالية في الموقع وفي التطبيق، مرتبة حسب اليوم والوقت.</div>
+      ${v ? form : `<button class="btn btn-dark" data-a="sh-new">${bi("ticket")} عرض جديد</button>`}
+      ${L.length ? L.map((x) => `<div class="card row" style="gap:12px;align-items:flex-start">
+          <span style="width:58px;aspect-ratio:3/4;border-radius:10px;overflow:hidden;flex:none;background:var(--purple-soft);display:flex;align-items:center;justify-content:center">${x.poster ? `<img src="${esc(img(x.poster))}" alt="" style="width:100%;height:100%;object-fit:cover">` : bi("ticket")}</span>
+          <div class="grow stack" style="gap:3px"><b>${esc(x.title)}</b><span class="sub">${esc(SH_KIND[x.kind] || "")}${x.troupe ? " · " + esc(x.troupe) : ""}</span>
+            <span class="sub">${x.date ? esc(arDay(x.date)) : "اليوم غير محدد"}${x.time ? " · " + esc(arTime(x.time)) : ""}${x.venue ? " · " + esc(x.venue) : ""}</span>
+            <span class="row" style="gap:6px"><span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span>${x.published ? "" : '<span class="st st-mute">غير منشور</span>'}</span></div>
+          <div class="stack" style="gap:6px"><button class="btn btn-line btn-sm" style="width:auto" data-a="sh-edit" data-id="${esc(x.id)}">${ic("edit", 16)}</button>
+            <button class="btn btn-line btn-sm" style="width:auto;color:var(--err)" data-a="sh-del" data-id="${esc(x.id)}">${ic("trash", 16)}</button></div></div>`).join("")
+        : `<div class="empty card">${bi("ticket")}<b>ما فيه عروض للحين</b><span>أضف أول عرض ببوستره وموعده وتفاصيله.</span></div>`}`;
+    const fi = $("#sh-file");
+    if (fi) fi.addEventListener("change", async () => {
+      const file = fi.files && fi.files[0]; if (!file) return;
+      const m = $("#sh-msg"); m.innerHTML = `<div class="msg info">جارٍ رفع البوستر…</div>`;
+      try { const u = await uploadLogo(file, 1000); const f = $("form[data-f=show]"); f.poster.value = u; S.shEdit.poster = u;
+        fi.closest(".media-box").querySelector("img, span").outerHTML = `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">`; m.innerHTML = ""; }
+      catch (e) { m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+    });
+  }
   async function loadAdminPartners() {
     const el = $("#pfBody"); if (!el) return;
     try {
@@ -1576,13 +1909,15 @@
         <button class="btn btn-cta" data-a="login" style="max-width:260px">${ic("user", 18)} دخول</button></div>${mineShop()}`;
       return;
     }
-    const [tk, pk] = await Promise.all([loadTickets(), A.urpc("my_packages", { p_event: EV }).catch(() => []), loadBandOrders(), loadBands()]);
+    const [tk, pk, , , vo] = await Promise.all([loadTickets(), A.urpc("my_packages", { p_event: EV }).catch(() => []), loadBandOrders(), loadBands(), A.urpc("my_vouchers").catch(() => [])]);
     if (!box()) return;
     const T = (tk || []).filter((t) => t.status !== "used"), used = (tk || []).length - T.length;
     const PK = pk || [], BO = S.bandOrders || [], BD = S.bands || [];
     const TS = { pending_payment: ["بانتظار الدفع", "st-warn"], active: ["صالحة", "st-ok"] };
     const sec = (t, n) => `<div class="between"><h3 class="sec-t">${t}</h3>${n ? `<span class="st st-mute">${n}</span>` : ""}</div>`;
     let h = "";
+    const VA = (vo || []).filter((v) => v.status === "active"), VX = (vo || []).length - VA.length;
+    if (VA.length) h += sec("قسائمي", VA.length) + VA.map(voucherCard).join("") + (VX ? `<p class="sub" style="text-align:center">${VX} ${VX === 1 ? "قسيمة مستخدمة أو منتهية" : "قسائم مستخدمة أو منتهية"}</p>` : "");
     if (T.length) h += sec("تذاكر الألعاب", T.length) + T.map((t) => `<div class="card stack ticket ${t.status}" style="gap:10px">
         <div class="between"><b style="font-size:16px">${esc(t.game)}</b><span class="st ${TS[t.status][1]}">${TS[t.status][0]}</span></div>
         <div class="row" style="gap:14px;align-items:center">
@@ -1598,7 +1933,8 @@
     if (!h) h = `<div class="empty card">${bi("ticket")}<b>ما عندك شي هنا بعد</b><span>تذاكر الألعاب والباقات وطلبات سوار الأمان تظهر هنا مع رموزها.</span></div>`;
     if (used) h += `<p class="sub" style="text-align:center">${used === 1 ? "تذكرة مستخدمة" : used + " تذاكر مستخدمة"} · <button class="linkbtn" data-a="sub" data-name="tickets" style="display:inline;padding:0;min-height:auto">السجل</button></p>`;
     box().innerHTML = h + mineShop();
-    document.querySelectorAll("#mineBody .tqr:not(.bo-qr)").forEach((el) => A.qr(el, "SHURFA-T:" + el.dataset.code, 120));
+    document.querySelectorAll("#mineBody .tqr:not(.bo-qr):not(.vqr)").forEach((el) => A.qr(el, "SHURFA-T:" + el.dataset.code, 120));
+    document.querySelectorAll("#mineBody .vqr").forEach((el) => A.qr(el, "SHURFA-V:" + el.dataset.code, 120));
     document.querySelectorAll("#mineBody .bo-qr").forEach((el) => A.qr(el, "SHURFA-B:" + el.dataset.code, 120));
   }
 
@@ -1747,6 +2083,22 @@
 
   const SUB = {
     evhome() { renderEventHome(); },
+    show(o) {
+      const x = ((S.evShows && S.evShows.list) || []).find((y) => y.id === o.id);
+      if (!x) return `${head("العرض")}<div class="pad"><div class="empty card">العرض غير متاح</div></div>`;
+      const row = (k, v) => v ? `<div class="between" style="border-bottom:1px solid var(--sand-2);padding:8px 0;gap:12px"><span class="muted">${k}</span><b style="text-align:left">${esc(v)}</b></div>` : "";
+      return `${head(x.title)}<div class="pad stack wrap-md">
+        <div class="show-hero">${x.poster ? `<img src="${esc(img(x.poster))}" alt="بوستر ${esc(x.title)}">` : `<span class="show-ph">${bi("ticket")}</span>`}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><span class="st st-purple">${esc(SH_KIND[x.kind] || "عرض")}</span><span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span></div>
+        <div class="card" style="padding:6px 16px">${row("الفرقة", x.troupe)}${row("الإخراج", x.director)}${row("اليوم", x.date ? arDay(x.date) : "")}${row("الوقت", arTime(x.time))}
+          ${row("المكان", x.venue)}${row("المدة", x.duration ? x.duration + " دقيقة" : "")}${row("الفئة العمرية", x.age)}</div>
+        ${x.description ? `<div class="card stack" style="gap:6px"><b>نبذة العرض</b><p style="line-height:1.9;white-space:pre-line">${esc(x.description)}</p></div>` : ""}
+        ${x.cast ? `<div class="card stack" style="gap:6px"><b>فريق العمل</b><p class="sub" style="line-height:1.9;white-space:pre-line;color:var(--ink)">${esc(x.cast)}</p></div>` : ""}
+        ${x.status === "cancelled" ? `<div class="msg err">هذا العرض ملغي.</div>` : x.ticket_url ? `<a class="btn btn-cta" href="${esc(x.ticket_url)}" target="_blank" rel="noopener">${x.status === "soldout" ? "اكتملت المقاعد · شوف التفاصيل" : "احجز مقعدك"}</a>` : `<div class="card flat sub" style="text-align:center">الحجز يُعلن قريبًا.</div>`}
+      </div><div class="sp"></div>`;
+    },
+    wheel() { return `${head("عجلة الحظ اليومية")}<div class="pad stack wrap-md" id="whBody"><div class="skel" style="min-height:320px"></div></div><div class="sp"></div>`; },
+    bundle() { return `${head("باقة شُرفة")}<div class="pad stack wrap-md" id="bnBody"><div class="skel" style="min-height:160px"></div><div class="skel"></div></div><div class="sp"></div>`; },
     promos() { return `${head("الإعلانات في الرئيسية")}<div class="pad stack wrap-md" id="prBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`; },
     mapedit(o) {
       return `${head("خريطة الفعالية")}<div class="pad stack wrap-md" id="meBody"><div class="skel" style="min-height:240px"></div></div><div class="sp"></div>`;
@@ -1981,6 +2333,8 @@
     } catch (e) { toast(errMsg(e), "err"); b.disabled = false; }
   }
   function afterSub(o) {
+    if (o.name === "wheel") loadWheel();
+    if (o.name === "bundle") loadBundle(o.id);
     if (o.name === "partner") loadPartnerForm();
     if (o.name === "orgapply") loadOrgApply();
     if (o.name === "bands") loadBandsScreen(o);
@@ -2443,7 +2797,7 @@
     if (ev.target.closest("#menuBtn")) { const d = $("#drawer"), open = d.hidden; d.hidden = !open; $("#menuBtn").setAttribute("aria-expanded", String(open)); return; }
     const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a;
-    if (a === "go-tab") { S.tab = b.dataset.tab; S.sub = null; S.authOpen = false; render(); }
+    if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = null; S.authOpen = false; render(); }
     else if (a === "sub") { S.sub = { name: b.dataset.name, id: b.dataset.id, title: b.dataset.title }; render(); }
     else if (a === "back") { const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
     else if (a === "ovl-close") closeOverlay();
@@ -2569,6 +2923,29 @@
           ? `<div class="card flat row" style="gap:10px;width:100%"><span class="grow" style="text-align:right"><b>${esc(x.child || "سوار " + serial(x.serial))}</b><span class="sub" style="display:block">مُبلّغ عنه</span></span><button class="btn btn-line btn-sm" data-a="lost-found" data-code="${esc(x.code)}" style="width:auto">لقيته</button></div>`
           : `<button class="btn btn-cta" data-a="lost-confirm" data-code="${esc(x.code)}" data-serial="${esc(serial(x.serial))}">${esc(x.child || "سوار " + serial(x.serial))}</button>`).join("") });
     }
+    else if (a === "bcat") { S.bcat = b.dataset.k; paintBundles(); }
+    else if (a === "wheel-login") { requireLogin("wheel", "visitor"); }
+    else if (a === "wheel-spin") { spinWheel(b); }
+    else if (a === "bundle-take") {
+      const id = b.dataset.id;
+      if (!S.me) { A.session.set("bundle", id); return requireLogin("bundle", "visitor"); }
+      if (!hasPhone()) return needPhone(() => document.body.contains(b) && b.click());
+      b.disabled = true;
+      try {
+        const d = await A.urpc("take_bundle", { p_bundle: id });
+        overlay({ k: "ok", icon: "b:box", title: "قسائمك جاهزة 🎉", body: `نزلت لك ${d.vouchers === 1 ? "<b>قسيمة</b>" : d.vouchers === 2 ? "<b>قسيمتين</b>" : `<b>${d.vouchers}</b> قسائم`} في «تذاكري»، صالحة لين ${arDate(d.expires_at)}.<br>اعرض كل قسيمة للمزوّد وادفع له مباشرة.`,
+          extra: `<button class="btn btn-cta" data-a="go-tab" data-tab="mine">افتح قسائمي</button>` });
+        S.bundles = null;
+      } catch (e) { b.disabled = false; if (e.code === "phone_required") return needPhone(() => document.body.contains(b) && b.click()); toast(errMsg(e), "err"); }
+    }
+    else if (a === "v-use") {
+      b.disabled = true;
+      try {
+        await A.urpc("provider_voucher", { p_provider: S.work.prov, p_code: b.dataset.code, p_use: true });
+        try { S.myProviders = await A.urpc("my_providers"); } catch (x) { /* ignore */ }
+        showRes("ok", "check", "تم استخدام القسيمة ✓", "", scanNextBtn(), 5000, () => { if (S.tab === "work" && !S.sub) render(); });
+      } catch (e) { b.disabled = false; showRes("err", "x", errMsg(e), "", scanNextBtn(), 6000); }
+    }
     else if (a === "lost-add") { closeOverlay(false); S.tab = "home"; S.sub = { name: "bands" }; render(); }
     else if (a === "lost-confirm") {
       b.disabled = true;
@@ -2690,6 +3067,29 @@
     else if (a === "pass-tab") { S.passTab = b.dataset.k; S.tab = "pass"; S.sub = null; render(); }
     else if (a === "work-mode") { S.work.mode = b.dataset.k; render(); }
     else if (a === "work-refresh") loadStaffStats();
+    else if (a === "sh-new") { S.shEdit = { kind: "show", status: "scheduled", sort: 100, published: true }; paintShowsAdmin(); }
+    else if (a === "sh-cancel") { S.shEdit = null; paintShowsAdmin(); }
+    else if (a === "sh-edit") { S.shEdit = Object.assign({}, (S.shList || []).find((x) => x.id === b.dataset.id)); paintShowsAdmin(); window.scrollTo(0, 0); }
+    else if (a === "sh-del") {
+      if (!confirm("حذف هذا العرض؟")) return;
+      try { await A.urpc("admin_delete_show", { p_id: b.dataset.id }); toast("حُذف العرض", "ok"); loadShowsAdmin(S.shEv); } catch (e) { toast(errMsg(e), "err"); }
+    }
+    else if (a === "mk-tab") { S.mkTab = b.dataset.k; S.mkEdit = null; paintMarketAdmin(); }
+    else if (a === "mk-new") { S.mkEdit = { type: b.dataset.k, o: b.dataset.k === "bundle" ? { items: [{}], valid_days: 14 } : b.dataset.k === "prize" ? { weight: 10, valid_days: 7 } : { kind: "cafe" } }; paintMarketAdmin(); }
+    else if (a === "mk-edit") {
+      const k = b.dataset.k, L = k === "prov" ? S.mk.pv : k === "bundle" ? S.mk.bu : S.mk.wh.prizes;
+      S.mkEdit = { type: k, o: JSON.parse(JSON.stringify(L.find((x) => x.id === b.dataset.id) || {})) }; paintMarketAdmin(); window.scrollTo(0, 0);
+    }
+    else if (a === "mk-cancel") { S.mkEdit = null; paintMarketAdmin(); }
+    else if (a === "mk-item-add") {
+      const box = $("#mk-items"); if (box.children.length >= 10) return toast("الحد 10 عناصر", "err");
+      const c = box.firstElementChild.cloneNode(true); c.querySelectorAll("input").forEach((i) => { i.value = i.name === "i_qty" ? "1" : ""; }); box.appendChild(c);
+    }
+    else if (a === "mk-item-del") { const box = $("#mk-items"); if (box.children.length > 1) b.closest(".mk-item").remove(); }
+    else if (a === "mk-del") {
+      if (!confirm("حذف هذه الجائزة؟")) return;
+      try { await A.urpc("admin_delete_prize", { p_id: b.dataset.id }); toast("حُذفت", "ok"); S.wheel = null; loadMarketAdmin(); } catch (e) { toast(errMsg(e), "err"); }
+    }
     else if (a === "pr-new") { S.prEdit = { kind: "event", sort: 100, active: true }; paintPromosAdmin(); }
     else if (a === "pr-cancel") { S.prEdit = null; paintPromosAdmin(); }
     else if (a === "pr-edit") { S.prEdit = Object.assign({}, (S.prList || []).find((x) => x.id === b.dataset.id)); paintPromosAdmin(); window.scrollTo(0, 0); }
@@ -2771,6 +3171,7 @@
       return;
     }
     if (t.dataset.c === "op-game") { S.work.game = t.value; render(); return; }
+    if (t.dataset.c === "prov-pick") { S.work.prov = t.value; render(); return; }
     if (t.dataset.c === "game-img" && t.files && t.files[0]) {
       const m = $("#gmMsg"); m.innerHTML = `<div class="msg info">جارٍ رفع الصورة…</div>`;
       try { gameMedia.image = await uploadLogo(t.files[0], 1200); t.parentElement.querySelector("img, span").outerHTML = `<img src="${esc(gameMedia.image)}" alt="" style="width:100%;height:100%;object-fit:cover">`; m.innerHTML = `<div class="msg ok">تم رفع الصورة.</div>`; }
@@ -2813,6 +3214,36 @@
     ev.preventDefault();
     const btn = f.querySelector("button[type=submit]");
     const k = f.dataset.f;
+    if (k === "show") {
+      const m = $("#sh-msg"), d = { title: f.title.value.trim(), kind: f.kind.value, poster: f.poster.value, troupe: f.troupe.value.trim(), director: f.director.value.trim(),
+        date: f.date.value, time: f.time.value, venue: f.venue.value.trim(), duration: f.duration.value, age: f.age.value.trim(), description: f.description.value.trim(),
+        cast: f.cast.value.trim(), ticket_url: f.ticket_url.value.trim(), status: f.status.value, sort: +f.sort.value || 100, published: f.published.checked };
+      if (d.title.length < 2) { m.innerHTML = `<div class="msg err">اكتب اسم العرض.</div>`; return; }
+      if (d.ticket_url && !/^https:\/\//.test(d.ticket_url)) { m.innerHTML = `<div class="msg err">رابط الحجز لازم يبدأ بـ https://</div>`; return; }
+      btn.disabled = true;
+      try { await A.urpc("admin_save_show", { p_id: (S.shEdit && S.shEdit.id) || null, p_event: S.shEv, p: d }); S.shEdit = null; S.evShows = null; toast("حُفظ العرض", "ok"); loadShowsAdmin(S.shEv); }
+      catch (e) { btn.disabled = false; m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+      return;
+    }
+    if (k === "mk-prov" || k === "mk-bundle" || k === "mk-prize") {
+      const m = $("#mk-msg"), id = (S.mkEdit && S.mkEdit.o && S.mkEdit.o.id) || null, dd = (x, end) => x ? `${x}T${end ? "23:59:59" : "00:00:00"}+04:00` : null;
+      let fn, d;
+      if (k === "mk-prov") { fn = "admin_save_provider"; d = { name: f.name.value.trim(), kind: f.kind.value, city: f.city.value.trim(), description: f.description.value.trim(), logo: f.logo.value, active: f.active.checked, staff: f.staff.value.split(/[\s,;]+/).filter(Boolean) }; }
+      else if (k === "mk-bundle") {
+        fn = "admin_save_bundle";
+        const items = [...f.querySelectorAll(".mk-item")].map((r) => ({ provider_id: r.querySelector("[name=i_prov]").value, label: r.querySelector("[name=i_label]").value.trim(),
+          before: mkBaisa(r.querySelector("[name=i_before]").value), after: mkBaisa(r.querySelector("[name=i_after]").value), qty: +r.querySelector("[name=i_qty]").value || 1 }));
+        if (items.some((i) => !i.label || i.before == null || i.after == null || i.after > i.before)) { m.innerHTML = `<div class="msg err">كل عنصر يحتاج اسم وسعر أصلي وسعر بعد الخصم (أقل أو يساوي الأصلي).</div>`; return; }
+        d = { title: f.title.value.trim(), subtitle: f.subtitle.value.trim(), category: f.category.value, pay_mode: f.pay_mode.value, image: f.image.value, price: mkBaisa(f.price.value),
+          valid_days: +f.valid_days.value || 14, stock: f.stock.value ? +f.stock.value : null, starts_at: dd(f.starts_at.value), ends_at: dd(f.ends_at.value, true), sort: +f.sort.value || 100, active: f.active.checked, items };
+        if (d.pay_mode === "full" && d.price == null) { m.innerHTML = `<div class="msg err">حدد سعر الباقة للدفع الكامل.</div>`; return; }
+      } else { fn = "admin_save_prize"; d = { provider_id: f.provider_id.value || null, label: f.label.value.trim(), before: mkBaisa(f.before.value), after: mkBaisa(f.after.value), weight: +f.weight.value || 10,
+          daily_cap: f.daily_cap.value ? +f.daily_cap.value : null, valid_days: +f.valid_days.value || 7, color: f.color.value, sort: +f.sort.value || 100, active: f.active.checked }; }
+      btn.disabled = true;
+      try { await A.urpc(fn, { p_id: id, p: d }); S.mkEdit = null; S.bundles = null; S.wheel = null; toast("حُفظ", "ok"); loadMarketAdmin(); }
+      catch (e) { btn.disabled = false; m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+      return;
+    }
     if (k === "promo") {
       const m = $("#pr-msg"), d = promoPayload(f);
       if (d.kind === "custom" && (!d.title || !d.image || !/^https:\/\//.test(d.link || ""))) { m.innerHTML = `<div class="msg err">الإعلان الخاص يحتاج عنوان وصورة ورابط يبدأ بـ https://</div>`; return; }
