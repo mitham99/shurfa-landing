@@ -91,6 +91,27 @@
     }
   }
 
+  // القائمة الجانبية (همبرجر)
+  var drawer = $("#drawer"), bg = $(".drawer-bg"), lastFocus = null;
+  function setMenu(on) {
+    if (!drawer) return;
+    $$("[data-menu]").forEach(function (b) { b.setAttribute("aria-expanded", on); });
+    if (on) {
+      lastFocus = document.activeElement; drawer.hidden = false; bg.hidden = false;
+      requestAnimationFrame(function () { drawer.classList.add("on"); bg.classList.add("on"); var f = $("a, button", drawer); if (f) f.focus(); });
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      drawer.classList.toggle("on", false); bg.classList.toggle("on", false); document.documentElement.style.overflow = "";
+      setTimeout(function () { if (!drawer.classList.contains("on")) { drawer.hidden = true; bg.hidden = true; } }, 300);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-menu]")) { setMenu(!(drawer && drawer.classList.contains("on"))); return; }
+    if (e.target.closest("[data-menu-close]") || (drawer && e.target.closest(".drawer a"))) setMenu(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drawer && drawer.classList.contains("on")) setMenu(false); });
+
   // أقسام وأزرار تنتهي بموعد (مثل التسجيل بعد 15 ديسمبر)
   $$("[data-until]").forEach(function (el) { if (Date.now() > new Date(el.getAttribute("data-until")).getTime()) el.remove(); });
 
