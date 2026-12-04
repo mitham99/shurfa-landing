@@ -44,6 +44,11 @@
       "source": "/index.html",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/alshafaq-festival.html",
+      "destination": "/alshafaq-festival",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -62,6 +67,10 @@
     {
       "source": "/partners",
       "destination": "/partners.html"
+    },
+    {
+      "source": "/alshafaq-festival",
+      "destination": "/alshafaq-festival.html"
     }
   ],
   "headers": [
