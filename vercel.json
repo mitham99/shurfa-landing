@@ -49,6 +49,26 @@
       "source": "/alshafaq-festival.html",
       "destination": "/alshafaq-festival",
       "permanent": true
+    },
+    {
+      "source": "/alshafaq-about.html",
+      "destination": "/alshafaq-festival/about",
+      "permanent": true
+    },
+    {
+      "source": "/alshafaq-prizes.html",
+      "destination": "/alshafaq-festival/prizes",
+      "permanent": true
+    },
+    {
+      "source": "/alshafaq-edition-1.html",
+      "destination": "/alshafaq-festival/edition-1",
+      "permanent": true
+    },
+    {
+      "source": "/alshafaq-digital.html",
+      "destination": "/alshafaq-festival/digital",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -71,6 +91,22 @@
     {
       "source": "/alshafaq-festival",
       "destination": "/alshafaq-festival.html"
+    },
+    {
+      "source": "/alshafaq-festival/about",
+      "destination": "/alshafaq-about.html"
+    },
+    {
+      "source": "/alshafaq-festival/prizes",
+      "destination": "/alshafaq-prizes.html"
+    },
+    {
+      "source": "/alshafaq-festival/edition-1",
+      "destination": "/alshafaq-edition-1.html"
+    },
+    {
+      "source": "/alshafaq-festival/digital",
+      "destination": "/alshafaq-digital.html"
     }
   ],
   "headers": [
