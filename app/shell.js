@@ -364,6 +364,7 @@
       A.session.set("band", bandQ); S.tab = "home"; S.sub = { name: "bands", code: bandQ }; return render();
     }
     if (goQ === "evhome" || (!goQ && !q.get("tab") && q.has("e") && q.get("pick") !== "1" && S.tab === "home")) { S.tab = "home"; S.sub = { name: "evhome" }; }
+    else if (goQ === "show" && q.get("id")) { await loadEvShows(); S.tab = "home"; S.sub = { name: "show", id: q.get("id") }; }
     else if (goQ === "stall" && q.get("id")) { await loadStalls(); S.tab = "home"; S.sub = { name: "stall", id: q.get("id") }; }
     else if (goQ === "pass") S.tab = "pass";
     else if (goQ === "map" || goQ === "mine") S.tab = goQ;
@@ -383,6 +384,7 @@
     else if (kind === "games") { S.tab = "home"; S.sub = { name: "games" }; }
     else if (kind === "bundle") { S.tab = "home"; S.sub = { name: "bundle", id: A.session.get("bundle") || "" }; A.session.del("bundle"); }
     else if (kind === "wheel") { S.tab = "home"; S.sub = { name: "wheel" }; }
+    else if (kind === "showbook") { S.tab = "home"; S.sub = { name: "show", id: A.session.get("showbook") || "" }; A.session.del("showbook"); S.evShows = null; }
     else if (kind === "band") { S.tab = "home"; S.sub = { name: "bands", code: A.session.get("band") || "" }; A.session.del("band"); }
     else if (kind === "partner") {
       // شريك: إن كان لديه كشك يفتح «كشكي»، وإلا نموذج المشروع
@@ -487,7 +489,7 @@
 
   function render() {
     clearInterval(refreshT); clearInterval(promoT); cancelAnimationFrame(railRAF);
-    stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null; onVoucher = null;
+    stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null; onVoucher = null; onShowTicket = null;
     pushNav();
     scr.className = "screen";
     renderBar();
@@ -1089,7 +1091,7 @@
 
   /* ---------------- الماسح (مشترك: الكشك والمنظم) ---------------- */
   /* قراءة واحدة لكل فتح للكاميرا: أول قراءة صحيحة توقف الكاميرا فورًا وتظهر النتيجة في نافذة واضحة */
-  let scanner = null, scanBusy = false, scanLock = false, lastScan = { code: "", at: 0 }, onScan = null, onBand = null, onTicket = null, onBandOrder = null, onVoucher = null;
+  let scanner = null, scanBusy = false, scanLock = false, lastScan = { code: "", at: 0 }, onScan = null, onBand = null, onTicket = null, onBandOrder = null, onVoucher = null, onShowTicket = null;
   async function stopScanner() {
     const sc = scanner; scanner = null;
     if (sc) {
@@ -1130,6 +1132,13 @@
   }
   function scanned(raw, fromCam) {
     const txt = String(raw || "").trim();
+    const sm = txt.match(/^SHURFA-S:([A-Za-z0-9]{12})$/i) || (/^[A-Za-z0-9]{12}$/.test(txt) ? [0, txt] : null);
+    if (sm) {
+      const sc = sm[1].toUpperCase();
+      if (!onShowTicket) return showRes("warn", "b:ticket", "هذه تذكرة عرض", "تذاكر العروض يمسحها <b>منظم الفعالية</b> عند باب المسرح.", fromCam ? scanNextBtn() : "", 7000);
+      overlay({ k: "wait", icon: "scan", title: "جارٍ قراءة التذكرة…", body: `<b dir="ltr">${esc(sc)}</b>` });
+      return onShowTicket(sc);
+    }
     const vm = txt.match(/^SHURFA-V:([A-Za-z0-9]{11})$/i) || (/^[A-Za-z0-9]{11}$/.test(txt) ? [0, txt] : null);
     if (vm) {
       const vc = vm[1].toUpperCase();
@@ -1334,13 +1343,13 @@
   };
   async function renderOrg(sw) {
     const list = orgEvents(), id = orgEv(), ev = list.find((e) => e.id === id) || {};
-    onScan = orgLookup; onBand = orgBand; onBandOrder = orgBandOrder;
+    onScan = orgLookup; onBand = orgBand; onBandOrder = orgBandOrder; onShowTicket = orgShowTicket;
     scr.innerHTML = `<div class="ohead">${sw}
         <div><div style="font-size:12.5px;opacity:.85">منظم · ${esc(firstName(myName()))}</div><h2>${esc((ev.name || "").split("—")[0].trim())}</h2></div>
         ${list.length > 1 ? `<select data-c="org-event" aria-label="الفعالية">${list.map((e) => `<option value="${esc(e.id)}" ${e.id === id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}
         <span style="font-size:13px;opacity:.9">امسح جواز الزائر بعد استلام المبلغ لتفعيله، أو طلب سوار الأمان لتسليمه، أو سوار الطفل لإبلاغ ولي أمره.</span></div>
       <div class="pad stack" style="padding-top:16px">
-        ${scanUI("امسح الجواز أو السوار", "تفعيل الجواز · سوار أمان الطفل")}
+        ${scanUI("امسح التذكرة أو الجواز أو السوار", "تذاكر العروض · تفعيل الجواز · سوار أمان الطفل")}
         <label class="card flat row" style="gap:10px;padding:10px 14px">${bi("pin")}<span class="grow"><span class="sub" style="display:block">نقطة التنظيم (تظهر لولي الأمر)</span><input class="input" data-c="org-point" value="${esc(orgPoint())}" maxlength="60" style="min-height:40px;margin-top:4px"></span></label>
         <button class="card row" data-a="sub" data-name="mapedit" data-id="${esc(id)}" style="gap:12px">${bi("map")}<span class="grow"><b>خريطة الفعالية والتوصيل وسعر السوار</b><span class="sub" style="display:block">البوابات ودورات المياه ومواقع الشركاء</span></span>${ic("fwd", 16, 2)}</button>
         <div class="kpis3" id="orgAct" style="grid-template-columns:1fr 1fr"><div><b>–</b><span>فعّلتها اليوم</span></div><div><b>–</b><span>المجموع</span></div></div>
@@ -1363,7 +1372,7 @@
         <div class="seg seg-scroll" role="group" aria-label="الأقسام" style="background:rgba(250,246,240,.14)">${[["content", "المحتوى"], ["shows", "العروض"], ["games", "الألعاب"], ["packages", "الباقات"], ["orgs", "المنظمون"], ["partners", "الشركاء"], ["promos", "الإعلانات"], ["market", "الباقات والعجلة"], ["stats", "المؤشرات"], ["security", "الأمان"]].map(([k, l]) => `<button data-a="admin-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div></div>
       <div class="pad stack wrap-md" style="padding-top:16px" id="pfBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`;
     if (t === "content") renderEventForm(S.newEvent ? null : cur);
-    else if (t === "orgs") loadPlatform();
+    else if (t === "orgs") loadPlatform().then(() => loadEventOrgs(cur));
     else if (t === "partners") loadAdminPartners();
     else if (t === "games") loadGamesAdmin(cur);
     else if (t === "packages") loadPackagesAdmin(cur);
@@ -1710,7 +1719,10 @@
           <div class="field" style="width:96px"><label for="sh-a">العمر</label><input class="input" id="sh-a" name="age" maxlength="30" value="${esc(v.age || "")}" placeholder="+12"></div></div>
         <div class="field"><label for="sh-ds">نبذة العرض</label><textarea class="input" id="sh-ds" name="description" rows="4" maxlength="1500">${esc(v.description || "")}</textarea></div>
         <div class="field"><label for="sh-c">فريق العمل <small class="sub">(اختياري)</small></label><textarea class="input" id="sh-c" name="cast" rows="2" maxlength="800" placeholder="تأليف: … · تمثيل: … · سينوغرافيا: …">${esc(v.cast || "")}</textarea></div>
-        <div class="field"><label for="sh-u">رابط الحجز <small class="sub">(اختياري · https)</small></label><input class="input" id="sh-u" name="ticket_url" dir="ltr" maxlength="500" value="${esc(v.ticket_url || "")}" placeholder="https://"></div>
+        <div class="card flat stack" style="gap:10px"><label class="check"><input type="checkbox" name="booking" ${v.booking ? "checked" : ""}> <span><b>الحجز من تطبيق شُرفة</b> · الزائر يحجز وتنحفظ تذكرته برمز QR، والمنظم يمسحها عند الباب</span></label>
+          <div class="row" style="gap:10px"><div class="field grow"><label for="sh-se">عدد المقاعد</label><input class="input" type="number" id="sh-se" name="seats" min="1" value="${v.seats ?? ""}" placeholder="بدون حد"></div>
+            <div class="field grow"><label for="sh-mp">أقصى مقاعد للحجز الواحد</label><input class="input" type="number" id="sh-mp" name="max_per" min="1" max="10" value="${v.max_per || 4}"></div></div></div>
+        <div class="field"><label for="sh-u">أو رابط حجز خارجي <small class="sub">(اختياري · https)</small></label><input class="input" id="sh-u" name="ticket_url" dir="ltr" maxlength="500" value="${esc(v.ticket_url || "")}" placeholder="https://"></div>
         <div class="row" style="gap:10px"><div class="field grow"><label for="sh-s">الحالة</label><select class="input" id="sh-s" name="status">${Object.entries(SH_ST).map(([k, [l]]) => `<option value="${k}" ${(v.status || "scheduled") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
           <div class="field" style="width:96px"><label for="sh-o">الترتيب</label><input class="input" type="number" id="sh-o" name="sort" min="0" max="999" value="${v.sort ?? 100}"></div></div>
         <label class="check"><input type="checkbox" name="published" ${v.published === false ? "" : "checked"}> <span>منشور للزوار</span></label>
@@ -1721,7 +1733,7 @@
           <span style="width:58px;aspect-ratio:3/4;border-radius:10px;overflow:hidden;flex:none;background:var(--purple-soft);display:flex;align-items:center;justify-content:center">${x.poster ? `<img src="${esc(img(x.poster))}" alt="" style="width:100%;height:100%;object-fit:cover">` : bi("ticket")}</span>
           <div class="grow stack" style="gap:3px"><b>${esc(x.title)}</b><span class="sub">${esc(SH_KIND[x.kind] || "")}${x.troupe ? " · " + esc(x.troupe) : ""}</span>
             <span class="sub">${x.date ? esc(arDay(x.date)) : "اليوم غير محدد"}${x.time ? " · " + esc(arTime(x.time)) : ""}${x.venue ? " · " + esc(x.venue) : ""}</span>
-            <span class="row" style="gap:6px"><span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span>${x.published ? "" : '<span class="st st-mute">غير منشور</span>'}</span></div>
+            <span class="row" style="gap:6px;flex-wrap:wrap"><span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span>${x.published ? "" : '<span class="st st-mute">غير منشور</span>'}${x.booking ? `<span class="st st-purple">محجوز ${x.booked || 0}${x.seats ? " من " + x.seats : ""}</span>` : ""}</span></div>
           <div class="stack" style="gap:6px"><button class="btn btn-line btn-sm" style="width:auto" data-a="sh-edit" data-id="${esc(x.id)}">${ic("edit", 16)}</button>
             <button class="btn btn-line btn-sm" style="width:auto;color:var(--err)" data-a="sh-del" data-id="${esc(x.id)}">${ic("trash", 16)}</button></div></div>`).join("")
         : `<div class="empty card">${bi("ticket")}<b>ما فيه عروض للحين</b><span>أضف أول عرض ببوستره وموعده وتفاصيله.</span></div>`}`;
@@ -1909,13 +1921,22 @@
         <button class="btn btn-cta" data-a="login" style="max-width:260px">${ic("user", 18)} دخول</button></div>${mineShop()}`;
       return;
     }
-    const [tk, pk, , , vo] = await Promise.all([loadTickets(), A.urpc("my_packages", { p_event: EV }).catch(() => []), loadBandOrders(), loadBands(), A.urpc("my_vouchers").catch(() => [])]);
+    const [tk, pk, , , vo, stk] = await Promise.all([loadTickets(), A.urpc("my_packages", { p_event: EV }).catch(() => []), loadBandOrders(), loadBands(), A.urpc("my_vouchers").catch(() => []), A.urpc("my_show_tickets").catch(() => [])]);
     if (!box()) return;
     const T = (tk || []).filter((t) => t.status !== "used"), used = (tk || []).length - T.length;
     const PK = pk || [], BO = S.bandOrders || [], BD = S.bands || [];
     const TS = { pending_payment: ["بانتظار الدفع", "st-warn"], active: ["صالحة", "st-ok"] };
     const sec = (t, n) => `<div class="between"><h3 class="sec-t">${t}</h3>${n ? `<span class="st st-mute">${n}</span>` : ""}</div>`;
     let h = "";
+    const SA = (stk || []).filter((t) => t.status === "active");
+    if (SA.length) h += sec("تذاكر العروض", SA.length) + SA.map((t) => `<div class="card stack ticket" style="gap:10px">
+        <div class="between"><span class="row" style="gap:10px">${t.poster ? `<img src="${esc(img(t.poster))}" alt="" style="width:40px;height:54px;border-radius:8px;object-fit:cover">` : ""}<span><b>${esc(t.title)}</b><span class="sub" style="display:block">${esc((t.event || "").split("—")[0].trim())}${t.troupe ? " · " + esc(t.troupe) : ""}</span></span></span>
+          <span class="st ${t.show_status === "cancelled" ? "st-mute" : "st-ok"}">${t.show_status === "cancelled" ? "العرض ملغي" : "مؤكد"}</span></div>
+        <div class="row" style="gap:14px;align-items:center"><div class="tqr sqr" data-code="${esc(t.code)}"></div>
+          <div class="stack grow" style="gap:6px"><b>${t.qty === 1 ? "مقعد واحد" : t.qty === 2 ? "مقعدين" : t.qty + " مقاعد"}</b>
+            <span class="sub" style="color:var(--ink)">${t.date ? esc(arDay(t.date)) : "الموعد يُعلن"}${t.time ? " · " + esc(arTime(t.time)) : ""}</span>${t.venue ? `<span class="sub">${esc(t.venue)}</span>` : ""}
+            <span class="pp-code" style="font-size:12.5px;letter-spacing:2px;color:var(--muted)">${esc(t.code)}</span>
+            <button class="linkbtn" data-a="st-cancel" data-code="${esc(t.code)}" style="align-self:flex-start;padding:0;min-height:auto">إلغاء الحجز</button></div></div></div>`).join("");
     const VA = (vo || []).filter((v) => v.status === "active"), VX = (vo || []).length - VA.length;
     if (VA.length) h += sec("قسائمي", VA.length) + VA.map(voucherCard).join("") + (VX ? `<p class="sub" style="text-align:center">${VX} ${VX === 1 ? "قسيمة مستخدمة أو منتهية" : "قسائم مستخدمة أو منتهية"}</p>` : "");
     if (T.length) h += sec("تذاكر الألعاب", T.length) + T.map((t) => `<div class="card stack ticket ${t.status}" style="gap:10px">
@@ -1933,7 +1954,8 @@
     if (!h) h = `<div class="empty card">${bi("ticket")}<b>ما عندك شي هنا بعد</b><span>تذاكر الألعاب والباقات وطلبات سوار الأمان تظهر هنا مع رموزها.</span></div>`;
     if (used) h += `<p class="sub" style="text-align:center">${used === 1 ? "تذكرة مستخدمة" : used + " تذاكر مستخدمة"} · <button class="linkbtn" data-a="sub" data-name="tickets" style="display:inline;padding:0;min-height:auto">السجل</button></p>`;
     box().innerHTML = h + mineShop();
-    document.querySelectorAll("#mineBody .tqr:not(.bo-qr):not(.vqr)").forEach((el) => A.qr(el, "SHURFA-T:" + el.dataset.code, 120));
+    document.querySelectorAll("#mineBody .tqr:not(.bo-qr):not(.vqr):not(.sqr)").forEach((el) => A.qr(el, "SHURFA-T:" + el.dataset.code, 120));
+    document.querySelectorAll("#mineBody .sqr").forEach((el) => A.qr(el, "SHURFA-S:" + el.dataset.code, 120));
     document.querySelectorAll("#mineBody .vqr").forEach((el) => A.qr(el, "SHURFA-V:" + el.dataset.code, 120));
     document.querySelectorAll("#mineBody .bo-qr").forEach((el) => A.qr(el, "SHURFA-B:" + el.dataset.code, 120));
   }
@@ -2094,7 +2116,13 @@
           ${row("المكان", x.venue)}${row("المدة", x.duration ? x.duration + " دقيقة" : "")}${row("الفئة العمرية", x.age)}</div>
         ${x.description ? `<div class="card stack" style="gap:6px"><b>نبذة العرض</b><p style="line-height:1.9;white-space:pre-line">${esc(x.description)}</p></div>` : ""}
         ${x.cast ? `<div class="card stack" style="gap:6px"><b>فريق العمل</b><p class="sub" style="line-height:1.9;white-space:pre-line;color:var(--ink)">${esc(x.cast)}</p></div>` : ""}
-        ${x.status === "cancelled" ? `<div class="msg err">هذا العرض ملغي.</div>` : x.ticket_url ? `<a class="btn btn-cta" href="${esc(x.ticket_url)}" target="_blank" rel="noopener">${x.status === "soldout" ? "اكتملت المقاعد · شوف التفاصيل" : "احجز مقعدك"}</a>` : `<div class="card flat sub" style="text-align:center">الحجز يُعلن قريبًا.</div>`}
+        ${x.status === "cancelled" ? `<div class="msg err">هذا العرض ملغي.</div>`
+          : x.booking && x.status === "scheduled" ? (x.left === 0 ? `<div class="msg info">اكتملت المقاعد لهذا العرض.</div>`
+            : `<div class="card stack" style="gap:10px"><div class="between"><b>احجز مقعدك</b>${x.left != null ? `<span class="st st-warn">باقي ${x.left} مقعد</span>` : ""}</div>
+              <div class="between"><span class="muted">عدد المقاعد</span><div class="qty"><button class="qbtn" data-a="sh-q" data-d="-1" aria-label="أقل">−</button><b id="shq">1</b><button class="qbtn" data-a="sh-q" data-d="1" data-max="${Math.min(x.max_per || 4, x.left ?? 99)}" aria-label="أكثر">+</button></div></div>
+              <button class="btn btn-cta" data-a="sh-book" data-id="${esc(x.id)}">${S.me ? "احجز الحين" : "سجّل دخولك واحجز"}</button>
+              <span class="sub">تذكرتك تنحفظ في «تذاكري» برمز QR، وتعرضها عند باب المسرح.</span></div>`)
+          : x.ticket_url ? `<a class="btn btn-cta" href="${esc(x.ticket_url)}" target="_blank" rel="noopener">${x.status === "soldout" ? "اكتملت المقاعد · شوف التفاصيل" : "احجز مقعدك"}</a>` : `<div class="card flat sub" style="text-align:center">الحجز يُعلن قريبًا.</div>`}
       </div><div class="sp"></div>`;
     },
     wheel() { return `${head("عجلة الحظ اليومية")}<div class="pad stack wrap-md" id="whBody"><div class="skel" style="min-height:320px"></div></div><div class="sp"></div>`; },
@@ -2334,6 +2362,7 @@
   }
   function afterSub(o) {
     if (o.name === "wheel") loadWheel();
+    if (o.name === "show" && !(S.evShows && S.evShows.list.some((y) => y.id === o.id))) { S.evShows = null; loadEvShows().then(() => { if (S.sub && S.sub.name === "show") render(); }); }
     if (o.name === "bundle") loadBundle(o.id);
     if (o.name === "partner") loadPartnerForm();
     if (o.name === "orgapply") loadOrgApply();
@@ -2498,6 +2527,17 @@
 
   /* ---------- مشغّل اللعبة: تذاكر الألعاب ---------- */
   const tktCount = (n) => n === 1 ? "تذكرة واحدة" : n === 2 ? "تذكرتان" : n + " تذاكر";
+  /* تذكرة عرض: المنظم يقرأها ثم يسجّل الدخول */
+  async function orgShowTicket(code) {
+    try {
+      const d = await A.urpc("org_show_ticket", { p_event: orgEv(), p_code: code, p_checkin: false });
+      showRes("ok", "b:ticket", d.title, `${d.name ? `الزائر: <b>${esc(d.name)}</b><br>` : ""}عدد المقاعد: <b>${d.qty}</b><br><span class="sub">${d.date ? esc(arDay(d.date)) : ""}${d.time ? " · " + esc(arTime(d.time)) : ""}${d.venue ? " · " + esc(d.venue) : ""}</span>`,
+        `<button class="btn btn-cta" data-a="st-in" data-code="${esc(d.code)}">سجّل دخول ${d.qty === 1 ? "الزائر" : d.qty === 2 ? "شخصين" : d.qty + " أشخاص"}</button>`);
+    } catch (e) {
+      const raw = (e.raw && e.raw) || {};
+      showRes("err", "x", errMsg(e), e.code === "ticket_used" ? "دخلت هذي التذكرة قبل." : e.code === "ticket_other_event" ? "هذي التذكرة لفعالية ثانية." : "", scanNextBtn(), 7000);
+    }
+  }
   async function orgTicket(code) {
     try {
       const d = await A.urpc("ticket_lookup", { p_event: orgEv(), p_code: code });
@@ -2562,6 +2602,20 @@
   }
 
   /* ---------- إدارة شُرفة: اعتماد المنظمين ---------- */
+  /* منظمو الفعالية: إدارة شُرفة تحوّل حساب زائر إلى منظم (يمسح التذاكر والجوازات) */
+  async function loadEventOrgs(ev) {
+    const box = $("#pfBody"); if (!box) return;
+    let L = []; try { L = await A.urpc("admin_list_organizers", { p_event: ev }); } catch (e) { L = []; }
+    const old = $("#eoCard"); if (old) old.remove();
+    const el = document.createElement("div"); el.id = "eoCard"; el.className = "card stack"; el.style.gap = "10px";
+    el.innerHTML = `<b>منظمو «${esc(((evById(ev) || {}).name || ev).split("—")[0].trim())}»</b>
+      <span class="sub">اكتب بريد حساب مسجّل في شُرفة، ويصير منظم لهذي الفعالية: يمسح تذاكر العروض والجوازات من تبويب «الاعتماد».</span>
+      <form class="row" data-f="eo-add" novalidate style="gap:8px"><input class="input grow" name="email" type="email" dir="ltr" placeholder="name@example.com" required><button class="btn btn-dark btn-sm" type="submit" style="width:auto">إضافة منظم</button></form>
+      <div id="eo-msg"></div>
+      ${L.length ? L.map((o) => `<div class="between" style="border-top:1px solid var(--sand-2);padding-top:8px"><span><b style="font-size:14px">${esc(o.name || "")}</b><span class="sub" dir="ltr" style="display:block;text-align:right">${esc(o.email)}</span></span>
+          <button class="btn btn-line btn-sm" style="width:auto" data-a="eo-del" data-email="${esc(o.email)}">إرجاعه زائر</button></div>`).join("") : `<span class="sub">ما فيه منظمون لهذي الفعالية للحين.</span>`}`;
+    box.prepend(el);
+  }
   async function loadPlatform() {
     const box = $("#pfBody"); if (!box) return;
     try {
@@ -3067,6 +3121,40 @@
     else if (a === "pass-tab") { S.passTab = b.dataset.k; S.tab = "pass"; S.sub = null; render(); }
     else if (a === "work-mode") { S.work.mode = b.dataset.k; render(); }
     else if (a === "work-refresh") loadStaffStats();
+    else if (a === "sh-q") {
+      const el = $("#shq"); if (!el) return; const mx = +(($('[data-a="sh-q"][data-d="1"]') || {}).dataset || {}).max || 4;
+      el.textContent = Math.max(1, Math.min(mx, (+el.textContent || 1) + +b.dataset.d));
+    }
+    else if (a === "sh-book") {
+      const id = b.dataset.id, n = +($("#shq") || {}).textContent || 1;
+      if (!S.me) { A.session.set("showbook", id); return requireLogin("showbook", "visitor"); }
+      if (!hasPhone()) return needPhone(() => document.body.contains(b) && b.click());
+      b.disabled = true;
+      try {
+        const d = await A.urpc("book_show", { p_show: id, p_qty: n });
+        S.evShows = null; await loadEvShows();
+        overlay({ k: "ok", icon: "b:ticket", title: "تم الحجز 🎭", body: `حجزت <b>${d.qty === 1 ? "مقعد واحد" : d.qty === 2 ? "مقعدين" : d.qty + " مقاعد"}</b>. تذكرتك في «تذاكري» برمز QR، اعرضها عند باب المسرح.`,
+          extra: `<button class="btn btn-cta" data-a="go-tab" data-tab="mine">افتح تذاكري</button>` });
+      } catch (e) {
+        b.disabled = false;
+        if (e.code === "phone_required") return needPhone(() => document.body.contains(b) && b.click());
+        toast(e.code === "not_enough_seats" && e.raw && e.raw.left != null ? `باقي ${e.raw.left} مقعد بس.` : errMsg(e), "err");
+      }
+    }
+    else if (a === "st-in") {
+      b.disabled = true;
+      try { const d = await A.urpc("org_show_ticket", { p_event: orgEv(), p_code: b.dataset.code, p_checkin: true });
+        showRes("ok", "check", `تم الدخول ✓`, `${esc(d.title)} · ${d.qty === 1 ? "شخص واحد" : d.qty === 2 ? "شخصين" : d.qty + " أشخاص"}<br><span class="sub">دخل العرض ${d.entered} من ${d.booked} محجوز</span>`, scanNextBtn(), 5000); }
+      catch (e) { b.disabled = false; showRes("err", "x", errMsg(e), "", scanNextBtn(), 6000); }
+    }
+    else if (a === "st-cancel") {
+      if (!confirm("إلغاء هذا الحجز؟ المقاعد ترجع متاحة لغيرك.")) return;
+      try { await A.urpc("cancel_show_ticket", { p_code: b.dataset.code }); S.evShows = null; toast("أُلغي الحجز", "ok"); render(); } catch (e) { toast(errMsg(e), "err"); }
+    }
+    else if (a === "eo-del") {
+      if (!confirm("إرجاع هذا الحساب زائر؟ ما يقدر يمسح التذاكر بعدها.")) return;
+      try { await A.urpc("admin_set_organizer", { p_event: adminEv(), p_email: b.dataset.email, p_on: false }); toast("صار زائر", "ok"); loadEventOrgs(adminEv()); } catch (e) { toast(errMsg(e), "err"); }
+    }
     else if (a === "sh-new") { S.shEdit = { kind: "show", status: "scheduled", sort: 100, published: true }; paintShowsAdmin(); }
     else if (a === "sh-cancel") { S.shEdit = null; paintShowsAdmin(); }
     else if (a === "sh-edit") { S.shEdit = Object.assign({}, (S.shList || []).find((x) => x.id === b.dataset.id)); paintShowsAdmin(); window.scrollTo(0, 0); }
@@ -3214,10 +3302,19 @@
     ev.preventDefault();
     const btn = f.querySelector("button[type=submit]");
     const k = f.dataset.f;
+    if (k === "eo-add") {
+      const m = $("#eo-msg"), em = f.email.value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { m.innerHTML = `<div class="msg err">${esc(A.errText("bad_email"))}</div>`; return; }
+      btn.disabled = true;
+      try { await A.urpc("admin_set_organizer", { p_event: adminEv(), p_email: em, p_on: true }); toast("صار منظم لهذي الفعالية", "ok"); loadEventOrgs(adminEv()); }
+      catch (e) { btn.disabled = false; m.innerHTML = `<div class="msg err">${esc(errMsg(e))}</div>`; }
+      return;
+    }
     if (k === "show") {
       const m = $("#sh-msg"), d = { title: f.title.value.trim(), kind: f.kind.value, poster: f.poster.value, troupe: f.troupe.value.trim(), director: f.director.value.trim(),
         date: f.date.value, time: f.time.value, venue: f.venue.value.trim(), duration: f.duration.value, age: f.age.value.trim(), description: f.description.value.trim(),
-        cast: f.cast.value.trim(), ticket_url: f.ticket_url.value.trim(), status: f.status.value, sort: +f.sort.value || 100, published: f.published.checked };
+        cast: f.cast.value.trim(), ticket_url: f.ticket_url.value.trim(), status: f.status.value, sort: +f.sort.value || 100, published: f.published.checked,
+        booking: f.booking.checked, seats: f.seats.value, max_per: +f.max_per.value || 4 };
       if (d.title.length < 2) { m.innerHTML = `<div class="msg err">اكتب اسم العرض.</div>`; return; }
       if (d.ticket_url && !/^https:\/\//.test(d.ticket_url)) { m.innerHTML = `<div class="msg err">رابط الحجز لازم يبدأ بـ https://</div>`; return; }
       btn.disabled = true;
