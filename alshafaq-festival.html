@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>مهرجان الشفق التجريبي × شُرفة | نموذج مقترح</title>
+  <meta name="description" content="نموذج مقترح من شُرفة لتجربة رقمية متكاملة لمهرجان الشفق التجريبي، النسخة الثانية: العروض ومواعيدها، التذاكر الرقمية، التسجيل، والجوائز.">
+  <meta name="theme-color" content="#1A0F1F">
+  <link rel="icon" href="assets/img/favicon.png?v=2" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1A0F1F; --stage: #120A16; --night: #22122A;
+      --mag: #A8235F; --mag-2: #7E1F5C; --plum: #5A2A78; --gold: #F7C548; --gold-2: #E8A92B;
+      --purple: #7B5BA7; --cream: #F6F4F0; --sand: #E7E0D6; --muted: rgba(246,244,240,.72); --line: rgba(246,244,240,.12);
+      --head: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif; --body: "IBM Plex Sans Arabic", system-ui, sans-serif;
+      --r: 22px; --max: 1120px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--stage); color: var(--cream); font: 400 16px/1.8 var(--body); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    img, svg { display: block; }
+    h1, h2, h3, h4 { font-family: var(--head); line-height: 1.3; margin: 0; }
+    p { margin: 0; }
+    .wrap { width: min(100% - 32px, var(--max)); margin-inline: auto; }
+    .sec { padding: 88px 0; position: relative; }
+    .kick { display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--head); color: var(--gold); letter-spacing: .2px; }
+    .kick::before { content: ""; width: 22px; height: 2px; background: var(--gold); border-radius: 2px; }
+    .h2 { font-size: clamp(28px, 4.4vw, 44px); font-weight: 800; margin: 10px 0 14px; }
+    .lead { color: var(--muted); font-size: 17px; max-width: 680px; }
+    .gold { color: var(--gold); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 22px; border-radius: 999px; font: 700 15px var(--head); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s, box-shadow .2s, background .2s; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-gold { background: var(--gold); color: var(--ink); box-shadow: 0 12px 30px -12px rgba(247,197,72,.7); }
+    .btn-ghost { background: rgba(246,244,240,.08); color: var(--cream); box-shadow: inset 0 0 0 1.5px var(--line); }
+    .btn-ghost:hover { background: rgba(246,244,240,.14); }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font: 600 12.5px var(--head); background: rgba(246,244,240,.08); box-shadow: inset 0 0 0 1px var(--line); }
+    .ico { width: 22px; height: 22px; flex: none; }
+
+    /* شريط علوي */
+    .top { position: sticky; top: 0; z-index: 20; background: rgba(18,10,22,.78); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand img { width: 34px; height: 34px; }
+    .brand b { font: 800 19px var(--head); }
+    .brand small { display: block; font: 600 11px var(--head); color: var(--muted); }
+    .top nav { display: flex; gap: 4px; }
+    .top nav a { padding: 8px 12px; border-radius: 999px; font: 600 13.5px var(--head); text-decoration: none; color: var(--muted); }
+    .top nav a:hover { color: var(--cream); background: rgba(246,244,240,.06); }
+    @media (max-width: 860px) { .top nav { display: none; } }
+
+    /* البطل */
+    .hero { position: relative; overflow: hidden; padding: 70px 0 64px; min-height: min(92vh, 820px); display: flex; align-items: center; isolation: isolate; }
+    .hero::before { content: ""; position: absolute; inset: 0; z-index: -2;
+      background: radial-gradient(60% 55% at 50% 12%, rgba(247,197,72,.20), transparent 60%),
+                  radial-gradient(80% 70% at 85% 100%, rgba(168,35,95,.55), transparent 60%),
+                  radial-gradient(70% 60% at 0% 80%, rgba(90,42,120,.6), transparent 60%), var(--stage); }
+    .curtain { position: absolute; top: 0; bottom: 0; width: 22%; z-index: -1; opacity: .9;
+      background: repeating-linear-gradient(90deg, #5d1240 0 14px, #8b1e5c 14px 30px, #6a1548 30px 44px); mask-image: linear-gradient(180deg, #000 70%, transparent); -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); }
+    .curtain.r { right: 0; border-bottom-left-radius: 60% 18%; }
+    .curtain.l { left: 0; border-bottom-right-radius: 60% 18%; }
+    .spot { position: absolute; top: -10%; left: 50%; width: 70vmin; height: 120%; transform: translateX(-50%); z-index: -1; background: conic-gradient(from 180deg at 50% 0%, transparent 160deg, rgba(247,197,72,.10) 175deg, rgba(247,197,72,.16) 180deg, rgba(247,197,72,.10) 185deg, transparent 200deg); filter: blur(6px); }
+    .hero-in { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .hero h1 { font-size: clamp(40px, 8vw, 86px); font-weight: 900; letter-spacing: -.5px; line-height: 1.12; }
+    .hero h1 .q { color: var(--gold); }
+    .hero .tag { font: 700 clamp(20px, 3.4vw, 30px) var(--head); color: var(--gold); }
+    .hero .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .hero .meta .chip { font-size: 14px; padding: 7px 14px; }
+    .partner-note { font-size: 13px; color: var(--muted); }
+    .count { display: flex; gap: 10px; justify-content: center; direction: rtl; }
+    .count div { min-width: 74px; padding: 10px 8px; border-radius: 16px; background: rgba(246,244,240,.06); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
+    .count b { display: block; font: 800 28px var(--head); color: var(--cream); font-variant-numeric: tabular-nums; }
+    .count span { font-size: 12px; color: var(--muted); }
+    .hero .acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
+
+    /* أرقام */
+    .stats { margin-top: -34px; position: relative; z-index: 2; }
+    .stats .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--line); border-radius: var(--r); overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.8); }
+    .stats .it { background: #1E1124; padding: 22px 16px; text-align: center; }
+    .stats b { display: block; font: 900 34px var(--head); color: var(--gold); line-height: 1.2; }
+    .stats span { font-size: 13.5px; color: var(--muted); }
+    @media (max-width: 760px) { .stats .grid { grid-template-columns: repeat(2, 1fr); } .stats .it:last-child { grid-column: span 2; } }
+
+    /* عن المهرجان */
+    .about { display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: start; }
+    .card { background: linear-gradient(160deg, rgba(246,244,240,.06), rgba(246,244,240,.02)); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); padding: 24px; }
+    .mag-card { background: linear-gradient(150deg, var(--mag), var(--plum)); box-shadow: none; }
+    .quote { position: relative; }
+    .quote p { font-size: 16.5px; line-height: 2; }
+    .quote::before { content: "”"; position: absolute; top: -18px; inset-inline-start: 14px; font: 900 90px/1 var(--head); color: var(--gold); opacity: .9; }
+    .person { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+    .avatar { width: 48px; height: 48px; border-radius: 16px; background: var(--gold); color: var(--ink); display: grid; place-items: center; font: 800 20px var(--head); }
+    .person b { display: block; font: 700 15px var(--head); }
+    .person span { font-size: 13px; color: rgba(246,244,240,.82); }
+    @media (max-width: 860px) { .about { grid-template-columns: 1fr; } }
+
+    /* الأهداف */
+    .goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 30px; }
+    .goal { padding: 22px; border-radius: var(--r); background: rgba(246,244,240,.04); box-shadow: inset 0 0 0 1px var(--line); display: flex; gap: 14px; }
+    .goal .n { font: 300 46px/1 var(--head); color: var(--gold); flex: none; width: 34px; }
+    .goal h3 { font-size: 17px; color: var(--gold); margin-bottom: 6px; }
+    .goal p { font-size: 14.5px; color: var(--muted); }
+    @media (max-width: 860px) { .goals { grid-template-columns: 1fr; } }
+
+    /* البرنامج */
+    .prog { background: linear-gradient(180deg, transparent, rgba(126,31,92,.25) 30%, rgba(90,42,120,.25) 70%, transparent); }
+    .prog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 30px; }
+    .pg { padding: 20px; border-radius: 18px; background: rgba(18,10,22,.55); box-shadow: inset 0 0 0 1px var(--line); border-inline-start: 3px solid var(--gold); }
+    .pg b { display: block; font: 700 16px var(--head); color: var(--gold); margin-bottom: 4px; }
+    .pg span { font-size: 14.5px; color: var(--muted); }
+    .pg.big b { font-size: 30px; }
+    @media (max-width: 860px) { .prog-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .prog-grid { grid-template-columns: 1fr; } }
+
+    /* الجدول */
+    .days { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px; margin-top: 24px; scrollbar-width: none; }
+    .days::-webkit-scrollbar { display: none; }
+    .day { flex: none; width: 66px; padding: 10px 0; border-radius: 16px; text-align: center; background: rgba(246,244,240,.05); box-shadow: inset 0 0 0 1px var(--line); border: 0; color: var(--cream); cursor: pointer; font-family: var(--head); }
+    .day b { display: block; font-size: 22px; font-weight: 800; }
+    .day span { font-size: 11.5px; color: var(--muted); }
+    .day[aria-pressed="true"] { background: var(--gold); color: var(--ink); box-shadow: none; }
+    .day[aria-pressed="true"] span { color: var(--ink); }
+    .shows { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 10px; }
+    .show { position: relative; display: grid; grid-template-columns: 112px 1fr; gap: 16px; padding: 16px; border-radius: var(--r); background: rgba(246,244,240,.04); box-shadow: inset 0 0 0 1px var(--line); }
+    .poster { border-radius: 16px; aspect-ratio: 3/4; background: linear-gradient(160deg, var(--mag), var(--plum)); display: grid; place-items: center; position: relative; overflow: hidden; }
+    .poster::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 0%, rgba(247,197,72,.35), transparent 70%); }
+    .poster b { position: relative; z-index: 1; font: 900 40px var(--head); color: var(--gold); }
+    .show h3 { font-size: 18px; }
+    .show .ph { color: rgba(246,244,240,.45); }
+    .show dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 12px; font-size: 13.5px; }
+    .show dt { color: var(--muted); }
+    .show dd { margin: 0; color: rgba(246,244,240,.55); }
+    .show .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mini { min-height: 36px; padding: 0 14px; font-size: 13px; }
+    .soon { margin-bottom: 6px; font-size: 11.5px; padding: 3px 10px; }
+    .poster b.w { font-size: 19px; }
+    .shows-note { margin-top: 18px; display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-radius: 16px; background: rgba(247,197,72,.08); box-shadow: inset 0 0 0 1px rgba(247,197,72,.3); color: var(--cream); font-size: 14.5px; }
+    @media (max-width: 860px) { .shows { grid-template-columns: 1fr; } }
+    @media (max-width: 420px) { .show { grid-template-columns: 84px 1fr; } .poster b { font-size: 30px; } }
+
+    /* الجوائز */
+    .prize-top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; padding: 30px; border-radius: 28px; background: linear-gradient(140deg, var(--mag), var(--plum)); overflow: hidden; position: relative; }
+    .prize-top::after { content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%; left: -120px; top: -150px; background: rgba(247,197,72,.14); }
+    .prize-top > * { position: relative; z-index: 1; }
+    .amount { font: 900 clamp(56px, 10vw, 104px)/1 var(--head); color: var(--gold); }
+    .amount small { font-size: 18px; color: var(--cream); font-weight: 600; margin-inline-start: 6px; }
+    .prizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+    .pz { padding: 18px; border-radius: 18px; background: rgba(246,244,240,.05); box-shadow: inset 0 0 0 1px var(--line); }
+    .pz b { display: block; font: 800 26px var(--head); color: var(--gold); }
+    .pz span { font-size: 14px; color: var(--muted); }
+    @media (max-width: 860px) { .prize-top { grid-template-columns: 1fr; } .prizes { grid-template-columns: repeat(2, 1fr); } }
+
+    /* التسجيل */
+    .reg { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
+    .reg .card { display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+    .deadline { text-align: center; background: linear-gradient(160deg, #2a1533, #1a0f20); }
+    .deadline .date { font: 900 clamp(34px, 6vw, 52px) var(--head); color: var(--gold); direction: ltr; }
+    @media (max-width: 760px) { .reg { grid-template-columns: 1fr; } }
+
+    /* النسخة الأولى */
+    .ed1 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+    .troupes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .jury { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 18px; }
+    .jm { padding: 18px 14px; border-radius: 18px; text-align: center; background: rgba(246,244,240,.04); box-shadow: inset 0 0 0 1px var(--line); }
+    .jm .avatar { margin: 0 auto 10px; background: linear-gradient(150deg, var(--mag), var(--plum)); color: var(--gold); }
+    .jm b { display: block; font: 700 14.5px var(--head); }
+    .jm span { display: block; font-size: 12.5px; color: var(--muted); }
+    .jm em { font-style: normal; font-size: 12.5px; color: var(--gold); }
+    .winner { margin-top: 14px; display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 18px; background: rgba(247,197,72,.1); box-shadow: inset 0 0 0 1px rgba(247,197,72,.35); }
+    @media (max-width: 900px) { .ed1 { grid-template-columns: 1fr; } .jury { grid-template-columns: repeat(2, 1fr); } .jm:last-child { grid-column: span 2; } }
+
+    /* الخارطة */
+    .map-sec { text-align: center; }
+    .map-big { font: 900 clamp(80px, 16vw, 160px)/1 var(--head); color: var(--gold); }
+    .countries { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 26px; }
+    .countries .chip b { color: var(--gold); font-weight: 800; }
+    .countries .chip.om { background: var(--gold); color: var(--ink); box-shadow: none; }
+    .countries .chip.om b { color: var(--ink); }
+
+    /* شُرفة */
+    .shurfa { background: linear-gradient(180deg, #F6F4F0, #EFEBE4); color: var(--ink); }
+    .shurfa .lead, .shurfa .muted { color: #5c5470; }
+    .shurfa .kick { color: var(--purple); }
+    .shurfa .kick::before { background: var(--purple); }
+    .digital { display: grid; grid-template-columns: 1fr 340px; gap: 40px; align-items: center; margin-top: 34px; }
+    .feat-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .feat-tabs button { border: 0; padding: 9px 16px; border-radius: 999px; font: 700 14px var(--head); background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(26,15,31,.12); cursor: pointer; }
+    .feat-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+    .feats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .feats[hidden] { display: none; }
+    .ft { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 12px 28px -22px rgba(26,15,31,.5); display: flex; gap: 12px; }
+    .ft .ti { width: 44px; height: 44px; border-radius: 14px; flex: none; display: grid; place-items: center; color: #fff; }
+    .ft b { display: block; font: 700 15.5px var(--head); }
+    .ft p { font-size: 13.5px; color: #5c5470; line-height: 1.7; }
+    .badge { display: inline-block; margin-top: 6px; font: 700 11px var(--head); padding: 2px 9px; border-radius: 999px; }
+    .b-live { background: #E3F4F3; color: #14524F; }
+    .b-dev { background: #FFF1D9; color: #8A5A00; }
+    @media (max-width: 960px) { .digital { grid-template-columns: 1fr; } .phone-col { order: -1; } }
+    @media (max-width: 560px) { .feats { grid-template-columns: 1fr; } }
+
+    /* الجوال */
+    .phone-col { display: flex; justify-content: center; }
+    .phone { width: 300px; border-radius: 44px; padding: 12px; background: #0f0a12; box-shadow: 0 40px 80px -30px rgba(26,15,31,.6), inset 0 0 0 2px #2a2030; }
+    .screen { border-radius: 34px; overflow: hidden; background: #F6F4F0; height: 600px; position: relative; color: var(--ink); }
+    .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; border-radius: 999px; background: #0f0a12; z-index: 3; }
+    .ap-head { display: flex; align-items: center; justify-content: space-between; padding: 44px 16px 10px; font: 800 14px var(--head); }
+    .ap-hero { margin: 0 12px; border-radius: 20px; padding: 16px; color: #fff; background: linear-gradient(150deg, var(--mag), var(--plum)); position: relative; overflow: hidden; }
+    .ap-hero::after { content: ""; position: absolute; width: 140px; height: 140px; border-radius: 50%; left: -40px; top: -60px; background: rgba(247,197,72,.22); }
+    .ap-hero b { display: block; font: 800 18px var(--head); position: relative; }
+    .ap-hero span { font-size: 11.5px; opacity: .9; position: relative; }
+    .ap-sec { padding: 12px 14px 4px; font: 800 13px var(--head); }
+    .ap-show { margin: 6px 12px; padding: 10px; border-radius: 14px; background: #fff; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 16px -12px rgba(26,15,31,.5); }
+    .ap-show .p { width: 40px; height: 52px; border-radius: 10px; background: linear-gradient(160deg, var(--mag), var(--plum)); color: var(--gold); display: grid; place-items: center; font: 900 16px var(--head); flex: none; }
+    .ap-show b { display: block; font: 700 12.5px var(--head); }
+    .ap-show span { font-size: 10.5px; color: #6a6280; }
+    .ap-show .go { margin-inline-start: auto; font: 700 10.5px var(--head); background: var(--gold); color: var(--ink); padding: 5px 10px; border-radius: 999px; }
+    .ap-ticket { margin: 10px 12px; border-radius: 16px; background: var(--ink); color: #fff; padding: 12px; display: flex; gap: 12px; align-items: center; }
+    .ap-ticket b { font: 700 12.5px var(--head); display: block; }
+    .ap-ticket span { font-size: 10.5px; opacity: .8; }
+    .qr { width: 64px; height: 64px; border-radius: 8px; background: #fff; padding: 5px; flex: none; }
+    .ap-vote { margin: 10px 12px; border-radius: 16px; background: #fff; padding: 12px; box-shadow: 0 6px 16px -12px rgba(26,15,31,.5); }
+    .ap-vote b { font: 700 12.5px var(--head); }
+    .bar { height: 7px; border-radius: 9px; background: #EEE8F5; margin: 6px 0 2px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 9px; background: var(--purple); }
+    .ap-tab { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around; padding: 8px 0 14px; background: #fff; border-top: 1px solid #eee; font: 700 9.5px var(--head); color: #6a6280; }
+    .ap-tab span.on { color: var(--purple); }
+
+    /* البداية */
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; counter-reset: s; }
+    .step { background: #fff; border-radius: 20px; padding: 20px; box-shadow: 0 12px 28px -22px rgba(26,15,31,.5); position: relative; }
+    .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--purple); color: #fff; font: 800 17px var(--head); margin-bottom: 12px; }
+    .step b { display: block; font: 700 16px var(--head); }
+    .step p { font-size: 14px; color: #5c5470; }
+    .step small { display: inline-block; margin-top: 8px; font: 700 12px var(--head); color: var(--purple); }
+    @media (max-width: 900px) { .steps { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+    .cta { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 26px; border-radius: 26px; background: var(--ink); color: var(--cream); }
+    .cta h3 { font-size: 22px; }
+    .cta p { color: var(--muted); font-size: 14.5px; }
+
+    footer { padding: 34px 0 44px; color: var(--muted); font-size: 13px; text-align: center; background: var(--stage); }
+    footer b { color: var(--cream); }
+
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- أيقونات -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 6v12" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-vote" viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mega" viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10zM17 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 20a6 6 0 0 1 12 0M16 4.8a3.2 3.2 0 0 1 0 6.4M18 20a6 6 0 0 0-3-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M10 14.5V18h4v-3.5M8 21h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="شُرفة">
+      <img src="assets/img/brand/monogram-white-160.png?v=2" alt="" width="34" height="34">
+      <span><b>شُرفة</b><small>× مهرجان الشفق التجريبي</small></span>
+    </a>
+    <nav aria-label="أقسام الصفحة">
+      <a href="#about">عن المهرجان</a><a href="#shows">العروض</a><a href="#prizes">الجوائز</a><a href="#edition1">النسخة الأولى</a><a href="#digital">التجربة الرقمية</a>
+    </nav>
+    <a class="btn btn-gold mini" href="#digital">مع شُرفة</a>
+  </div>
+</header>
+
+<main>
+  <!-- ============ البطل ============ -->
+  <section class="hero">
+    <span class="curtain r" aria-hidden="true"></span><span class="curtain l" aria-hidden="true"></span><span class="spot" aria-hidden="true"></span>
+    <div class="wrap hero-in">
+      <span class="chip">النسخة الثانية · نموذج مقترح من شُرفة</span>
+      <h1>مهرجان الشفق<br>التجريبي<span class="q">؟</span></h1>
+      <p class="tag">نحو مسرح جديد</p>
+      <div class="meta">
+        <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg> 20 – 30 يناير 2027</span>
+        <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg> مسقط · سلطنة عُمان</span>
+      </div>
+      <div class="count" data-countdown="2027-01-20T19:00:00+04:00" aria-label="الوقت المتبقي على انطلاق المهرجان">
+        <div><b data-u="d">--</b><span>يوم</span></div><div><b data-u="h">--</b><span>ساعة</span></div><div><b data-u="m">--</b><span>دقيقة</span></div><div><b data-u="s">--</b><span>ثانية</span></div>
+      </div>
+      <div class="acts">
+        <a class="btn btn-gold" href="#shows"><svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg> جدول العروض</a>
+        <a class="btn btn-ghost" href="#register">سجّل عرضك قبل 15 ديسمبر</a>
+      </div>
+      <p class="partner-note">بتنظيم <b>فرقة الشفق المسرحية</b> · برعاية وزارة الثقافة والرياضة والشباب</p>
+    </div>
+  </section>
+
+  <!-- ============ أرقام ============ -->
+  <div class="stats wrap reveal">
+    <div class="grid">
+      <div class="it"><b>8</b><span>عروض مسرحية</span></div>
+      <div class="it"><b>11</b><span>يوم من المسرح</span></div>
+      <div class="it"><b>5,000</b><span>ريال جوائز</span></div>
+      <div class="it"><b>دولية</b><span>لجنة التحكيم والنقاد</span></div>
+      <div class="it"><b>20</b><span>عُمان في خارطة المسرح التجريبي</span></div>
+    </div>
+  </div>
+
+  <!-- ============ عن المهرجان ============ -->
+  <section class="sec" id="about">
+    <div class="wrap about">
+      <div class="reveal">
+        <span class="kick">فلسفة المهرجان</span>
+        <h2 class="h2">المسرح ليس له<br><span class="gold">شكل نهائي!</span></h2>
+        <p class="lead">لا يسعى مهرجان الشفق التجريبي إلى تقديم عروض مسرحية تقليدية، بل إلى اكتشاف تجارب فنية جريئة تعيد التفكير في مفهوم العرض المسرحي، وتكسر القوالب المألوفة، وتفتح آفاقًا جديدة للإبداع. فالتجريب بالنسبة للمهرجان ليس مجرد اختلاف في الشكل، بل رؤية فنية متكاملة تسعى إلى تقديم مسرح مختلف في فكرته وأسلوبه وتجربته.</p>
+        <div class="card" style="margin-top:22px">
+          <span class="kick">ما الذي يميّزه؟</span>
+          <p style="margin-top:8px;font-size:16px">أن التجريب فيه ليس خيارًا، بل <b class="gold">هوية ومنهج</b>. يركّز على اكتشاف الأفكار الجريئة، وتجديد أشكال العرض المسرحي، ومنح المسرحيين مساحة للابتكار بعيدًا عن القوالب التقليدية.</p>
+        </div>
+      </div>
+      <figure class="card mag-card quote reveal" style="margin:0">
+        <p>المسرح التجريبي ليس جديدًا على المستوى العالمي، فقد تطوّر عبر عقود وأصبح جزءًا مهمًا من المشهد المسرحي في العديد من المجتمعات. أما في سلطنة عُمان، فما زالت هذه التجربة في بداياتها، ولذلك نحتاج إلى أن نبدأ من الأساس، ونمنح المسرحيين مساحة حقيقية للتجربة والاكتشاف والتطور… ومن هنا تأتي أهمية إقامة مهرجان الشفق التجريبي بشكل سنوي، ليكون مساحة متجددة للتجارب، وتبادل الأفكار، واكتشاف أشكال جديدة للمسرح، والمساهمة في تطوير المشهد المسرحي العُماني.</p>
+        <figcaption class="person"><span class="avatar" aria-hidden="true">ع</span><span><b>عاصم سيف الهاشمي</b><span>رئيس مهرجان الشفق التجريبي</span></span></figcaption>
+      </figure>
+    </div>
+
+    <div class="wrap" style="margin-top:70px">
+      <div class="reveal"><span class="kick">إلى أين نطمح؟</span><h2 class="h2">ستة أهداف، ورؤية واحدة</h2></div>
+      <div class="goals">
+        <div class="goal reveal"><span class="n">1</span><div><h3>التجريب المسرحي</h3><p>تجربة أشكال وأساليب جديدة، وكسر القوالب التقليدية.</p></div></div>
+        <div class="goal reveal"><span class="n">2</span><div><h3>تجديد المسرح</h3><p>تشجيع الأفكار والرؤى المبتكرة نحو تجارب مسرحية أكثر جرأة.</p></div></div>
+        <div class="goal reveal"><span class="n">3</span><div><h3>الاستدامة المسرحية</h3><p>ترسيخ المسرح التجريبي من خلال مهرجان سنوي قائم على التراكم والتطور.</p></div></div>
+        <div class="goal reveal"><span class="n">4</span><div><h3>تطوير المواهب والفرق</h3><p>تطوير قدرات المسرحيين والفرق المحلية وتأهيلها للمنافسة والتمثيل خارجيًا.</p></div></div>
+        <div class="goal reveal"><span class="n">5</span><div><h3>التبادل والحوار المسرحي</h3><p>استقطاب تجارب ومسرحيين من داخل عُمان وخارجها، وخلق مساحة للنقاش وتبادل الأفكار مع المسرحيين والجمهور.</p></div></div>
+        <div class="goal reveal"><span class="n">6</span><div><h3>تعزيز حضور عُمان مسرحيًا</h3><p>ربط المسرح العُماني بالحراك المسرحي العالمي، وإبراز عُمان كبيئة للتجارب المسرحية الحديثة.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ البرنامج ============ -->
+  <section class="sec prog">
+    <div class="wrap">
+      <div class="reveal"><span class="kick">النسخة الثانية… برؤية أوسع</span><h2 class="h2">برنامج المهرجان</h2><p class="lead">8 عروض مسرحية، حضور دولي، ورش تدريبية، وفعاليات مصاحبة.</p></div>
+      <div class="prog-grid">
+        <div class="pg big reveal"><b>8</b><span>عروض مسرحية من فرق مسرحية مختلفة</span></div>
+        <div class="pg reveal"><b>نقّاد مسرحيون</b><span>من خارج سلطنة عُمان</span></div>
+        <div class="pg reveal"><b>لجنة تحكيم دولية</b><span>تضم مختصين من خارج السلطنة</span></div>
+        <div class="pg reveal"><b>ضيوف شرف</b><span>دوليون من المسرحيين والمهتمين بالمسرح</span></div>
+        <div class="pg reveal"><b>ورش تدريبية</b><span>متخصصة في مجالات المسرح والتجريب المسرحي</span></div>
+        <div class="pg reveal"><b>عرض افتتاح وعرض ختام</b><span>ضمن برنامج المهرجان</span></div>
+        <div class="pg reveal"><b>تغطيات إعلامية</b><span>محلية ودولية لتعزيز حضور المهرجان والتعريف بتجربته</span></div>
+        <div class="pg reveal"><b>مجلة إلكترونية يومية</b><span>تتضمن ملخصًا لأبرز فعاليات المهرجان وأحداث كل يوم</span></div>
+        <div class="pg reveal"><b>دعم المشاريع الشبابية</b><span>مساحة لعرض منتجاتها والتعريف بها قبل العروض</span></div>
+        <div class="pg reveal"><b>زيارات سياحية</b><span>للضيوف والمشاركين للتعريف بالمقومات الثقافية والسياحية لسلطنة عُمان</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ العروض ============ -->
+  <section class="sec" id="shows">
+    <div class="wrap">
+      <div class="reveal"><span class="kick">جدول العروض</span><h2 class="h2">8 عروض… لا تشبه ما اعتدتم عليه</h2>
+        <p class="lead">لكل عرض صفحته: الفرقة، والإخراج، والموعد، والمكان، والمدة، والفئة العمرية. والجمهور يحجز مقعده ويستلم تذكرته في جواله.</p></div>
+      <div class="days reveal" role="group" aria-label="أيام المهرجان" id="days"></div>
+      <div class="shows" id="showList"></div>
+      <div class="shows-note reveal"><svg class="ico" aria-hidden="true" style="color:var(--gold)"><use href="#i-edit"/></svg>
+        <span>أسماء العروض ومواعيدها تُعلن من إدارة المهرجان. لما توصلنا، تنضاف من <b>لوحة المنظم في شُرفة</b> وتظهر هنا وفي التطبيق مباشرة.</span></div>
+    </div>
+  </section>
+
+  <!-- ============ الجوائز ============ -->
+  <section class="sec" id="prizes" style="padding-top:20px">
+    <div class="wrap">
+      <div class="reveal"><span class="kick">جوائز النسخة الثانية</span><h2 class="h2">5,000 ريال عُماني للإبداع</h2>
+        <p class="lead">جوائز مالية تقديرًا للإبداع والتميّز في مختلف عناصر العمل المسرحي، وتحفيزًا للمنافسة الفنية التي ترتقي بجودة الإنتاج المسرحي التجريبي.</p></div>
+      <div class="prize-top reveal" style="margin-top:26px">
+        <div><span class="chip" style="background:rgba(247,197,72,.2);box-shadow:none"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg> الجائزة الكبرى</span>
+          <h3 style="font-size:26px;margin-top:10px">جائزة أفضل عرض متكامل</h3></div>
+        <div class="amount">3,000<small>ريال</small></div>
+      </div>
+      <div class="prizes">
+        <div class="pz reveal"><b>400</b><span>جائزة أفضل إخراج</span></div>
+        <div class="pz reveal"><b>300</b><span>جائزة أفضل سينوغرافيا</span></div>
+        <div class="pz reveal"><b>300</b><span>جائزة أفضل نص</span></div>
+        <div class="pz reveal"><b>300</b><span>جائزة أفضل ممثل دور أول</span></div>
+        <div class="pz reveal"><b>300</b><span>جائزة أفضل ممثلة دور أول</span></div>
+        <div class="pz reveal"><b>200</b><span>جائزة أفضل ممثل دور ثانٍ</span></div>
+        <div class="pz reveal"><b>200</b><span>جائزة أفضل ممثلة دور ثانٍ</span></div>
+        <div class="pz reveal" style="background:rgba(123,91,167,.18)"><b style="color:var(--cream);font-size:18px">جائزة الجمهور</b><span>مقترح من شُرفة: تصويت الجمهور من التطبيق بعد كل عرض</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ التسجيل ============ -->
+  <section class="sec" id="register" style="padding-top:20px">
+    <div class="wrap reg">
+      <div class="card reveal">
+        <span class="kick">لا تخبرنا عن فكرتك… أرِنا إياها!</span>
+        <h2 class="h2" style="margin:0">استمارة التسجيل في مهرجان الشفق التجريبي</h2>
+        <p class="lead">حوّل خيالك إلى تجربة مسرحية، وكن جزءًا من النسخة الثانية. لكل فكرة لم تجد خشبتها بعد… حان دورك.</p>
+        <p style="font-size:14px;color:var(--muted)">التسجيل حاليًا عبر رمز QR في منشورات المهرجان. مع شُرفة: استمارة رقمية واحدة، وتتابع الفرقة حالة طلبها من جوالها.</p>
+      </div>
+      <div class="card deadline reveal">
+        <span class="kick" style="justify-content:center">آخر موعد للتسجيل</span>
+        <div class="date">15 / 12 / 2026</div>
+        <div class="count" data-countdown="2026-12-15T23:59:59+04:00" aria-label="الوقت المتبقي على إغلاق التسجيل">
+          <div><b data-u="d">--</b><span>يوم</span></div><div><b data-u="h">--</b><span>ساعة</span></div><div><b data-u="m">--</b><span>دقيقة</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ النسخة الأولى ============ -->
+  <section class="sec prog" id="edition1">
+    <div class="wrap">
+      <div class="reveal"><span class="kick">هكذا كانت البداية</span><h2 class="h2">ماذا حدث في النسخة الأولى؟</h2></div>
+      <div class="ed1">
+        <div class="card reveal"><b style="font:900 44px var(--head);color:var(--gold)">5</b><h3 style="font-size:18px">عروض مسرحية من فرق محلية</h3>
+          <div class="troupes"><span class="chip">فرقة السلام المسرحية</span><span class="chip">فرقة البن المسرحية</span><span class="chip">فرقة الشفق المسرحية</span><span class="chip">فرقة مسرح اللبان</span><span class="chip">فرقة الدن للثقافة والفن</span></div></div>
+        <div class="card reveal"><svg class="ico" style="width:36px;height:36px;color:var(--gold)" aria-hidden="true"><use href="#i-users"/></svg><h3 style="font-size:18px;margin-top:10px">تفاعل جماهيري</h3><p style="color:var(--muted);font-size:14.5px">حضور واسع وحوارات بين الجمهور والفرق قبل العروض وبعدها.</p>
+          <h3 style="font-size:18px;margin-top:16px">جلسات نقدية</h3><p style="color:var(--muted);font-size:14.5px">لمناقشة العروض والتجارب المسرحية.</p></div>
+        <div class="card reveal"><svg class="ico" style="width:36px;height:36px;color:var(--gold)" aria-hidden="true"><use href="#i-mega"/></svg><h3 style="font-size:18px;margin-top:10px">تغطية إعلامية محلية ودولية</h3><p style="color:var(--muted);font-size:14.5px">للمهرجان وفعالياته في الصحف والمواقع العربية.</p></div>
+      </div>
+      <h3 class="reveal" style="font-size:20px;margin-top:34px">لجنة التحكيم</h3>
+      <div class="jury">
+        <div class="jm reveal"><span class="avatar" aria-hidden="true">آ</span><b>د. آمنة الربيع</b><span>رئيسة لجنة التحكيم</span><em>سلطنة عُمان</em></div>
+        <div class="jm reveal"><span class="avatar" aria-hidden="true">م</span><b>الفنان المنتصر البلوشي</b><span>المقرّر</span><em>سلطنة عُمان</em></div>
+        <div class="jm reveal"><span class="avatar" aria-hidden="true">م</span><b>د. مدحت الكاشف</b><span>عضو لجنة التحكيم</span><em>مصر</em></div>
+        <div class="jm reveal"><span class="avatar" aria-hidden="true">ع</span><b>الفنان عقباوي الشيخ</b><span>عضو لجنة التحكيم</span><em>الجزائر</em></div>
+        <div class="jm reveal"><span class="avatar" aria-hidden="true">ع</span><b>د. عمر الرويضي</b><span>عضو لجنة التحكيم</span><em>المغرب</em></div>
+      </div>
+      <div class="winner reveal"><svg class="ico" style="width:34px;height:34px;color:var(--gold)" aria-hidden="true"><use href="#i-trophy"/></svg><span><b class="gold">أفضل عرض متكامل في النسخة الأولى:</b> عرض فرقة الشفق المسرحية</span></div>
+    </div>
+  </section>
+
+  <!-- ============ الخارطة ============ -->
+  <section class="sec map-sec">
+    <div class="wrap reveal">
+      <span class="kick">من عُمان إلى خارطة المسرح التجريبي العالمي</span>
+      <div class="map-big">20</div>
+      <h2 class="h2" style="margin-top:0">عُمان الدولة العشرون عالميًا</h2>
+      <p class="lead" style="margin-inline:auto">بإطلاق مهرجان الشفق التجريبي، تصبح سلطنة عُمان ثاني دولة عربية، وواحدة من 20 تجربة مهرجانية حول العالم تتبنّى المسرح التجريبي كمسار رئيسي للمهرجان.</p>
+      <div class="countries">
+        <span class="chip"><b>1</b> الولايات المتحدة</span><span class="chip"><b>2</b> البوسنة والهرسك</span><span class="chip"><b>3</b> صربيا</span><span class="chip"><b>4</b> اليابان</span><span class="chip"><b>5</b> بريطانيا</span>
+        <span class="chip"><b>6</b> بلجيكا</span><span class="chip"><b>7</b> كندا</span><span class="chip"><b>8</b> لاتفيا</span><span class="chip"><b>9</b> سنغافورة</span><span class="chip"><b>10</b> رومانيا</span>
+        <span class="chip"><b>11</b> المجر</span><span class="chip"><b>12</b> مصر</span><span class="chip"><b>13</b> إيطاليا</span><span class="chip"><b>14</b> فرنسا</span><span class="chip"><b>15</b> الأرجنتين</span>
+        <span class="chip"><b>16</b> أستراليا</span><span class="chip"><b>17</b> ألمانيا</span><span class="chip"><b>18</b> هولندا</span><span class="chip"><b>19</b> فنلندا</span><span class="chip om"><b>20</b> سلطنة عُمان</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ شُرفة ============ -->
+  <section class="sec shurfa" id="digital">
+    <div class="wrap">
+      <div class="reveal"><span class="kick">شُرفة × مهرجان الشفق التجريبي</span>
+        <h2 class="h2">تجربة رقمية متكاملة للمهرجان</h2>
+        <p class="lead">من لحظة التسجيل لين آخر عرض: الجمهور يلقى كل شي في تطبيق واحد، والفرق تتابع طلباتها، وإدارة المهرجان تشوف الأرقام أول بأول. بدون تطبيق جديد تطوّرونه، وبدون تكلفة تقنية عليكم.</p></div>
+      <div class="digital">
+        <div class="reveal">
+          <div class="feat-tabs" role="tablist" aria-label="لمن الخدمة">
+            <button role="tab" aria-selected="true" aria-controls="ft-aud" id="t-aud">للجمهور</button>
+            <button role="tab" aria-selected="false" aria-controls="ft-org" id="t-org">لإدارة المهرجان</button>
+            <button role="tab" aria-selected="false" aria-controls="ft-par" id="t-par">للفرق والرعاة والمشاريع</button>
+          </div>
+          <div class="feats" role="tabpanel" id="ft-aud" aria-labelledby="t-aud">
+            <div class="ft"><span class="ti" style="background:#A8235F"><svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg></span><div><b>تذاكر رقمية برمز QR</b><p>الجمهور يحجز العرض من جواله، ويستلم تذكرته فيه، وتنمسح عند باب المسرح.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#5A2A78"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg></span><div><b>جدول العروض اليومي</b><p>كل عرض بموعده ومكانه وفرقته ونبذته، ويتحدّث لحظة بلحظة لو تغيّر شي.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#1E7C7A"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>خريطة المكان والوصول</b><p>القاعات والبوابات والخدمات ومساحة المشاريع الشبابية، والاتجاهات من الخرائط.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#E8A92B"><svg class="ico" aria-hidden="true"><use href="#i-vote"/></svg></span><div><b>تصويت جائزة الجمهور</b><p>بعد كل عرض يصوّت الحاضر من جواله (تصويت واحد لكل تذكرة)، والنتيجة تُعلن في الختام.</p><span class="badge b-dev">نجهّزه لكم</span></div></div>
+            <div class="ft"><span class="ti" style="background:#7B5BA7"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></span><div><b>المجلة الإلكترونية اليومية</b><p>ملخص كل يوم داخل التطبيق، توصل لكل حامل تذكرة بدل ملفات تضيع في القروبات.</p><span class="badge b-dev">نجهّزه لكم</span></div></div>
+            <div class="ft"><span class="ti" style="background:#2A1E40"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg></span><div><b>تنبيه قبل العرض</b><p>تذكير قبل موعد العرض، وتنبيه فوري لو تغيّر الموعد أو القاعة.</p><span class="badge b-dev">مع إطلاق التطبيق</span></div></div>
+          </div>
+          <div class="feats" role="tabpanel" id="ft-org" aria-labelledby="t-org" hidden>
+            <div class="ft"><span class="ti" style="background:#5A2A78"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg></span><div><b>لوحة المنظم</b><p>تضيفون العروض والمواعيد والصور والتفاصيل بنفسكم، وتظهر للجمهور مباشرة.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#A8235F"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg></span><div><b>مسح التذاكر عند الباب</b><p>فريق الاستقبال يمسح التذكرة من جواله، والنظام يمنع الدخول المكرر.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#1E7C7A"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></span><div><b>أرقام الحضور أول بأول</b><p>كم حجز، كم حضر، أي عرض امتلأ، وأي يوم الأكثر إقبالًا. أرقام جاهزة لتقرير المهرجان والرعاة.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#E8A92B"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg></span><div><b>استمارة تسجيل الفرق</b><p>استمارة رقمية بدل الرابط الخارجي، وتراجعون الطلبات وتعتمدونها من اللوحة.</p><span class="badge b-dev">نجهّزه لكم</span></div></div>
+          </div>
+          <div class="feats" role="tabpanel" id="ft-par" aria-labelledby="t-par" hidden>
+            <div class="ft"><span class="ti" style="background:#E8A92B"><svg class="ico" aria-hidden="true"><use href="#i-store"/></svg></span><div><b>المشاريع الشبابية على الخريطة</b><p>كل مشروع له صفحة وعرض خاص لحاملي التذاكر، ومكانه على خريطة المهرجان.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#A8235F"><svg class="ico" aria-hidden="true"><use href="#i-mega"/></svg></span><div><b>مساحة إعلانية للرعاة</b><p>بطاقات إعلانية في واجهة التطبيق، بمدة وترتيب تحددونه لكل راعٍ.</p><span class="badge b-live">متاح الحين</span></div></div>
+            <div class="ft"><span class="ti" style="background:#5A2A78"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span><div><b>صفحة لكل فرقة وعرض</b><p>اسم الفرقة وفريق العمل ونبذة العرض، تنشرها الفرقة وتشاركها مع جمهورها.</p><span class="badge b-dev">نجهّزه لكم</span></div></div>
+            <div class="ft"><span class="ti" style="background:#1E7C7A"><svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg></span><div><b>باقات شُرفة للضيوف</b><p>قهوة وعشاء بعد العرض من مزوّدين قريبين، بأسعار مخفّضة عبر قسائم شُرفة.</p><span class="badge b-live">متاح الحين</span></div></div>
+          </div>
+        </div>
+
+        <div class="phone-col reveal">
+          <div class="phone" aria-label="مثال توضيحي: صفحة المهرجان داخل تطبيق شُرفة" role="img">
+            <div class="screen">
+              <span class="notch"></span>
+              <div class="ap-head"><span>مهرجان الشفق التجريبي</span><span style="color:#7B5BA7">شُرفة</span></div>
+              <div class="ap-hero"><b>النسخة الثانية</b><span>20 – 30 يناير 2027 · مسقط</span></div>
+              <div class="ap-sec">عروض اليوم</div>
+              <div class="ap-show"><span class="p">1</span><div><b>اسم العرض</b><span>الفرقة · 8:00 مساءً</span></div><span class="go">احجز</span></div>
+              <div class="ap-show"><span class="p">2</span><div><b>اسم العرض</b><span>الفرقة · 9:30 مساءً</span></div><span class="go">احجز</span></div>
+              <div class="ap-ticket"><svg class="qr" viewBox="0 0 21 21" aria-hidden="true"><path fill="#1A0F1F" d="M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zm2 2v3h3V2zM0 14h7v7H0zm2 2v3h3v-3zM9 0h2v2H9zm0 4h3v2H9zm-1 4h2v3H8zm4 0h2v2h-2zm3 1h3v2h-3zm4 0h2v4h-2zM9 12h2v2H9zm4 0h4v2h-4zm-4 4h3v2H9zm5 0h2v5h-2zm4 1h3v2h-3zm-9 3h3v1H9z"/></svg>
+                <div><b>تذكرتك جاهزة</b><span>اعرضها عند باب المسرح</span></div></div>
+              <div class="ap-vote"><b>صوّت لجائزة الجمهور</b>
+                <div class="bar"><i style="width:62%"></i></div><span style="font-size:10px;color:#6a6280">العرض 1 · 62%</span>
+                <div class="bar"><i style="width:38%;background:#E8A92B"></i></div><span style="font-size:10px;color:#6a6280">العرض 2 · 38%</span></div>
+              <div class="ap-tab"><span class="on">المهرجان</span><span>تذاكري</span><span>الخريطة</span><span>حسابي</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal" style="margin-top:70px"><span class="kick">كيف نبدأ؟</span><h2 class="h2">جاهزين قبل 20 يناير</h2></div>
+      <div class="steps">
+        <div class="step reveal"><b>جلسة تعريفية</b><p>نعرض عليكم التجربة على الطبيعة، ونتفق على اللي يناسب المهرجان.</p><small>ساعة وحدة</small></div>
+        <div class="step reveal"><b>تجهيز صفحة المهرجان</b><p>نضيف المهرجان والهوية، وتضيفون العروض والمواعيد من لوحة المنظم.</p><small>خلال أسبوع</small></div>
+        <div class="step reveal"><b>فتح الحجوزات</b><p>تنطلق التذاكر والجدول، وتنتشر الروابط في حسابات المهرجان والفرق.</p><small>قبل المهرجان بأسبوعين</small></div>
+        <div class="step reveal"><b>أيام المهرجان</b><p>مسح التذاكر، والتصويت، والمجلة اليومية، وتقرير ختامي بالأرقام.</p><small>20 – 30 يناير</small></div>
+      </div>
+
+      <div class="cta reveal">
+        <div><h3>خلّونا نصنع النسخة الثانية رقميًا معًا</h3><p>شوفوا كيف تشتغل شُرفة اليوم في مهرجان صحار، وتواصلوا مع فريقنا.</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn btn-gold" href="app/?e=sohar-festival">جرّب تطبيق شُرفة <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="./">تعرّف على شُرفة</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>نموذج مقترح</b> أعدّته منصة <b>شُرفة</b> لعرضه على إدارة مهرجان الشفق التجريبي، وليس الموقع الرسمي للمهرجان.</p>
+    <p>معلومات المهرجان من الحسابات الرسمية لفرقة الشفق المسرحية. الأسماء والعلامات لأصحابها.</p>
+  </div>
+</footer>
+
+<script src="assets/js/alshafaq.js?v=1" defer></script>
+</body>
+</html>
