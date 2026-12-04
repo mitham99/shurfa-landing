@@ -29,20 +29,23 @@
     for (var i = 1; i <= 2; i++) {
       out += '<article class="show"><div class="poster" aria-hidden="true">' + (d === 20 && i === 1 ? '<b class="w">افتتاح</b>' : d === 30 && i === 2 ? '<b class="w">ختام</b>' : "<b>؟</b>") + "</div>" +
         '<div><span class="chip soon">يُعلن قريبًا</span><h3 class="ph">' + (d === 20 && i === 1 ? "عرض الافتتاح" : d === 30 && i === 2 ? "عرض الختام" : "اسم العرض") + "</h3>" +
-        "<dl><dt>الفرقة</dt><dd>—</dd><dt>الإخراج</dt><dd>—</dd><dt>الموعد</dt><dd>" + wd + " " + d + " يناير · الوقت يُعلن</dd><dt>المكان</dt><dd>مسقط</dd><dt>المدة</dt><dd>—</dd></dl>" +
-        '<div class="acts"><span class="btn btn-ghost mini" aria-disabled="true">احجز مقعدك</span><span class="btn btn-ghost mini" aria-disabled="true">نبذة العرض</span></div></div></article>';
+        '<div class="meta-l"><span>الفرقة · —</span><span>' + wd + " " + d + " يناير · الوقت يُعلن</span><span>مسقط</span></div>" +
+        '<div class="acts"><span class="btn btn-ghost mini" aria-disabled="true">احجز مقعدك</span></div></div></article>';
     }
     return out;
   }
   function showCard(x) {
     var tag = STT[x.status] ? '<span class="st-tag x">' + STT[x.status] + "</span>" : x.kind && x.kind !== "show" ? '<span class="st-tag">' + esc(KIND[x.kind]) + "</span>" : "";
-    var book = x.status === "cancelled" ? "" : x.ticket_url ? '<a class="btn btn-gold mini" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : '<span class="btn btn-ghost mini" aria-disabled="true">الحجز قريبًا</span>';
+    var appUrl = "/app/?e=alshafaq-festival&go=show&id=" + encodeURIComponent(x.id);
+    var book = x.status === "cancelled" ? ""
+      : x.booking && x.status === "scheduled" ? (x.left === 0 ? '<span class="btn btn-ghost mini" aria-disabled="true">اكتملت المقاعد</span>' : '<a class="btn btn-gold mini" href="' + appUrl + '">احجز مقعدك</a>')
+      : x.ticket_url ? '<a class="btn btn-gold mini" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : '<span class="btn btn-ghost mini" aria-disabled="true">الحجز قريبًا</span>';
+    var when = (x.date ? dayName(x.date) : "الموعد يُعلن") + (x.time ? " · " + tm(x.time) : "");
     return '<article class="show"><div class="poster">' + (x.poster ? '<img src="' + esc(x.poster) + '" alt="بوستر ' + esc(x.title) + '" loading="lazy">' : "<b>" + esc((x.title || "؟").charAt(0)) + "</b>") + "</div>" +
-      "<div>" + tag + '<h3 class="v">' + esc(x.title) + "</h3><dl>" +
-      (x.troupe ? "<dt>الفرقة</dt><dd class=\"v\">" + esc(x.troupe) + "</dd>" : "") + (x.director ? "<dt>الإخراج</dt><dd class=\"v\">" + esc(x.director) + "</dd>" : "") +
-      "<dt>الموعد</dt><dd class=\"v\">" + (x.date ? dayName(x.date) : "يُعلن") + (x.time ? " · " + tm(x.time) : "") + "</dd>" +
-      (x.venue ? "<dt>المكان</dt><dd class=\"v\">" + esc(x.venue) + "</dd>" : "") + (x.duration ? "<dt>المدة</dt><dd class=\"v\">" + x.duration + " دقيقة</dd>" : "") + "</dl>" +
-      '<div class="acts">' + book + '<button class="btn btn-ghost mini" type="button" data-show="' + esc(x.id) + '">تفاصيل العرض</button></div></div></article>';
+      "<div>" + tag + '<h3 class="v">' + esc(x.title) + '</h3><div class="meta-l">' +
+      (x.troupe ? "<span><b>" + esc(x.troupe) + "</b></span>" : "") + "<span>" + when + "</span>" + (x.venue ? "<span>" + esc(x.venue) + "</span>" : "") +
+      (x.booking && x.left != null && x.left > 0 && x.left <= 20 ? '<span class="gold">باقي ' + x.left + " مقعد</span>" : "") + "</div>" +
+      '<div class="acts">' + book + '<button class="btn btn-ghost mini" type="button" data-show="' + esc(x.id) + '">التفاصيل</button></div></div></article>';
   }
   function renderDays() {
     var html = "";
@@ -79,13 +82,17 @@
         row("الموعد", (x.date ? dayName(x.date) : "يُعلن") + (x.time ? " · " + tm(x.time) : "")) + row("المكان", x.venue) + row("المدة", x.duration ? x.duration + " دقيقة" : "") + row("الفئة العمرية", x.age) + row("الحالة", STT[x.status]) + "</dl>" +
         (x.description ? '<p style="white-space:pre-line;line-height:1.9">' + esc(x.description) + "</p>" : "") +
         (x.cast ? '<p style="white-space:pre-line;color:var(--muted);font-size:14px"><b style="color:var(--gold)">فريق العمل</b><br>' + esc(x.cast) + "</p>" : "") +
-        (x.status !== "cancelled" && x.ticket_url ? '<a class="btn btn-gold" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : "");
+        (x.status === "cancelled" ? "" : x.booking && x.status === "scheduled" && x.left !== 0 ? '<a class="btn btn-gold" href="/app/?e=alshafaq-festival&go=show&id=' + encodeURIComponent(x.id) + '">احجز مقعدك من تطبيق شُرفة</a>'
+          : x.ticket_url ? '<a class="btn btn-gold" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : "");
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     });
     if (dlg) {
       dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
     }
   }
+
+  // أقسام وأزرار تنتهي بموعد (مثل التسجيل بعد 15 ديسمبر)
+  $$("[data-until]").forEach(function (el) { if (Date.now() > new Date(el.getAttribute("data-until")).getTime()) el.remove(); });
 
   // تبويبات «التجربة الرقمية»
   $$('[role="tab"]').forEach(function (t) {
