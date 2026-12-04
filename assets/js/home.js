@@ -179,6 +179,17 @@
     const hiddenIds = new Set(all.filter((x) => x && x.visible === false).map((x) => x.id));
     DATA.events = (DATA.events || []).filter((x) => !hiddenIds.has(x.id));
     clearTimeout(evFallback); evReady = true;
+    // اللي تحفظه الإدارة من التطبيق (الصورة، الشعار، النص، التاريخ، الحالة، الألوان) يغلب بيانات الموقع
+    const byId = {}; all.forEach((x) => { if (x && x.id) byId[x.id] = x; });
+    DATA.events = (DATA.events || []).map((b) => {
+      const x = byId[b.id]; if (!x) return b;
+      return Object.assign({}, b, {
+        name: x.name || b.name, summary: x.summary || b.summary, location: x.location || b.location, date: x.date || b.date,
+        status: x.status || b.status, image: x.image || b.image, logo: x.logo || b.logo,
+        imagePosition: x.image ? "" : b.imagePosition,
+        colors: Object.assign({}, b.colors || {}, x.color_from ? { from: x.color_from } : {}, x.color_to ? { to: x.color_to } : {})
+      });
+    });
     const known = new Set((DATA.events || []).map((x) => x.id));
     const extra = (e.detail || []).filter((x) => x && x.visible !== false && !known.has(x.id)).map((x) => ({
       id: x.id, name: x.name, summary: x.summary || "", location: x.location || "", date: x.date || "", status: x.status || "available",

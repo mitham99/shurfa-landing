@@ -16,34 +16,75 @@
   }
   tick(); setInterval(tick, 1000);
 
-  // أيام المهرجان: 20 – 30 يناير 2027
+  // أيام المهرجان: 20 – 30 يناير 2027 — العروض تُقرأ من شُرفة (لوحة الإدارة ← العروض)
   var WD = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-  var days = $("#days"), list = $("#showList");
-  if (days && list) {
+  var KIND = { show: "عرض", opening: "عرض الافتتاح", closing: "عرض الختام", workshop: "ورشة", other: "فعالية مصاحبة" };
+  var STT = { soldout: "اكتملت المقاعد", cancelled: "ملغي" };
+  var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var tm = function (t) { if (!t) return ""; var p = t.split(":"), h = +p[0]; return ((h + 11) % 12 + 1) + ":" + p[1] + (h < 12 ? " صباحًا" : " مساءً"); };
+  var dayName = function (iso) { var d = new Date(iso + "T12:00:00"); return WD[d.getDay()] + " " + d.getDate() + " يناير"; };
+  var days = $("#days"), list = $("#showList"), dlg = $("#showDlg"), SHOWS = null, cur = 20;
+  function placeholders(d) {
+    var wd = WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()], out = "";
+    for (var i = 1; i <= 2; i++) {
+      out += '<article class="show"><div class="poster" aria-hidden="true">' + (d === 20 && i === 1 ? '<b class="w">افتتاح</b>' : d === 30 && i === 2 ? '<b class="w">ختام</b>' : "<b>؟</b>") + "</div>" +
+        '<div><span class="chip soon">يُعلن قريبًا</span><h3 class="ph">' + (d === 20 && i === 1 ? "عرض الافتتاح" : d === 30 && i === 2 ? "عرض الختام" : "اسم العرض") + "</h3>" +
+        "<dl><dt>الفرقة</dt><dd>—</dd><dt>الإخراج</dt><dd>—</dd><dt>الموعد</dt><dd>" + wd + " " + d + " يناير · الوقت يُعلن</dd><dt>المكان</dt><dd>مسقط</dd><dt>المدة</dt><dd>—</dd></dl>" +
+        '<div class="acts"><span class="btn btn-ghost mini" aria-disabled="true">احجز مقعدك</span><span class="btn btn-ghost mini" aria-disabled="true">نبذة العرض</span></div></div></article>';
+    }
+    return out;
+  }
+  function showCard(x) {
+    var tag = STT[x.status] ? '<span class="st-tag x">' + STT[x.status] + "</span>" : x.kind && x.kind !== "show" ? '<span class="st-tag">' + esc(KIND[x.kind]) + "</span>" : "";
+    var book = x.status === "cancelled" ? "" : x.ticket_url ? '<a class="btn btn-gold mini" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : '<span class="btn btn-ghost mini" aria-disabled="true">الحجز قريبًا</span>';
+    return '<article class="show"><div class="poster">' + (x.poster ? '<img src="' + esc(x.poster) + '" alt="بوستر ' + esc(x.title) + '" loading="lazy">' : "<b>" + esc((x.title || "؟").charAt(0)) + "</b>") + "</div>" +
+      "<div>" + tag + '<h3 class="v">' + esc(x.title) + "</h3><dl>" +
+      (x.troupe ? "<dt>الفرقة</dt><dd class=\"v\">" + esc(x.troupe) + "</dd>" : "") + (x.director ? "<dt>الإخراج</dt><dd class=\"v\">" + esc(x.director) + "</dd>" : "") +
+      "<dt>الموعد</dt><dd class=\"v\">" + (x.date ? dayName(x.date) : "يُعلن") + (x.time ? " · " + tm(x.time) : "") + "</dd>" +
+      (x.venue ? "<dt>المكان</dt><dd class=\"v\">" + esc(x.venue) + "</dd>" : "") + (x.duration ? "<dt>المدة</dt><dd class=\"v\">" + x.duration + " دقيقة</dd>" : "") + "</dl>" +
+      '<div class="acts">' + book + '<button class="btn btn-ghost mini" type="button" data-show="' + esc(x.id) + '">تفاصيل العرض</button></div></div></article>';
+  }
+  function renderDays() {
     var html = "";
     for (var d = 20; d <= 30; d++) {
-      var wd = WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()];
-      html += '<button class="day" type="button" data-d="' + d + '" aria-pressed="' + (d === 20) + '"><b>' + d + '</b><span>' + wd + "</span></button>";
+      var iso = "2027-01-" + d, has = SHOWS && SHOWS.some(function (x) { return x.date === iso; });
+      html += '<button class="day" type="button" data-d="' + d + '" aria-pressed="' + (d === cur) + '"><b>' + d + "</b><span>" + WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()] + "</span>" + (has ? "<i aria-label=\"فيه عروض\"></i>" : "") + "</button>";
     }
     days.innerHTML = html;
-    var cards = function (d) {
-      var wd = WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()], out = "";
-      for (var i = 1; i <= 2; i++) {
-        out += '<article class="show">' +
-          '<div class="poster" aria-hidden="true">' + (d === 20 && i === 1 ? '<b class="w">افتتاح</b>' : d === 30 && i === 2 ? '<b class="w">ختام</b>' : "<b>؟</b>") + "</div>" +
-          "<div><span class=\"chip soon\">يُعلن قريبًا</span>" +
-          '<h3 class="ph">' + (d === 20 && i === 1 ? "عرض الافتتاح" : d === 30 && i === 2 ? "عرض الختام" : "اسم العرض") + "</h3>" +
-          "<dl><dt>الفرقة</dt><dd>—</dd><dt>الإخراج</dt><dd>—</dd><dt>الموعد</dt><dd>" + wd + " " + d + " يناير · الوقت يُعلن</dd><dt>المكان</dt><dd>مسقط</dd><dt>المدة</dt><dd>—</dd></dl>" +
-          '<div class="acts"><span class="btn btn-ghost mini" aria-disabled="true">احجز مقعدك</span><span class="btn btn-ghost mini" aria-disabled="true">نبذة العرض</span></div></div></article>';
-      }
-      list.innerHTML = out;
-    };
-    cards(20);
-    days.addEventListener("click", function (e) {
-      var b = e.target.closest(".day"); if (!b) return;
-      $$(".day", days).forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
-      cards(+b.getAttribute("data-d"));
+  }
+  function renderList() {
+    if (!SHOWS || !SHOWS.length) { list.innerHTML = placeholders(cur); return; }
+    var iso = "2027-01-" + cur, L = SHOWS.filter(function (x) { return x.date === iso; });
+    list.innerHTML = L.length ? L.map(showCard).join("") : '<div class="empty-day">ما فيه عروض معلنة في ' + dayName(iso) + ".</div>";
+  }
+  if (days && list) {
+    renderDays(); renderList();
+    days.addEventListener("click", function (e) { var b = e.target.closest(".day"); if (!b) return; cur = +b.getAttribute("data-d"); renderDays(); renderList(); });
+    var sb = (window.SHURFA_CONFIG || {}).supabase || {};
+    if (sb.url && sb.anonKey && window.fetch) {
+      fetch(sb.url.replace(/\/$/, "") + "/rest/v1/rpc/list_event_shows", { method: "POST", headers: { apikey: sb.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ p_event: "alshafaq-festival" }) })
+        .then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+          SHOWS = Array.isArray(l) ? l : [];
+          if (SHOWS.length) { var first = SHOWS.filter(function (x) { return x.date && x.date >= "2027-01-20" && x.date <= "2027-01-30"; })[0]; if (first) cur = +first.date.slice(8); }
+          renderDays(); renderList();
+          var note = $(".shows-note"); if (note && SHOWS.length) note.hidden = true;
+        }).catch(function () {});
+    }
+    list.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-show]"); if (!b || !dlg || !SHOWS) return;
+      var x = SHOWS.filter(function (y) { return y.id === b.getAttribute("data-show"); })[0]; if (!x) return;
+      var row = function (k, v) { return v ? "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>" : ""; };
+      $("#showDlgIn").innerHTML = (x.poster ? '<div class="sh-img"><img src="' + esc(x.poster) + '" alt="بوستر ' + esc(x.title) + '"></div>' : "") +
+        '<h3 id="shT" style="font-size:24px">' + esc(x.title) + "</h3><dl>" + row("النوع", KIND[x.kind]) + row("الفرقة", x.troupe) + row("الإخراج", x.director) +
+        row("الموعد", (x.date ? dayName(x.date) : "يُعلن") + (x.time ? " · " + tm(x.time) : "")) + row("المكان", x.venue) + row("المدة", x.duration ? x.duration + " دقيقة" : "") + row("الفئة العمرية", x.age) + row("الحالة", STT[x.status]) + "</dl>" +
+        (x.description ? '<p style="white-space:pre-line;line-height:1.9">' + esc(x.description) + "</p>" : "") +
+        (x.cast ? '<p style="white-space:pre-line;color:var(--muted);font-size:14px"><b style="color:var(--gold)">فريق العمل</b><br>' + esc(x.cast) + "</p>" : "") +
+        (x.status !== "cancelled" && x.ticket_url ? '<a class="btn btn-gold" href="' + esc(x.ticket_url) + '" target="_blank" rel="noopener">احجز مقعدك</a>' : "");
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     });
+    if (dlg) {
+      dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
+    }
   }
 
   // تبويبات «التجربة الرقمية»
