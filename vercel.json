@@ -69,6 +69,21 @@
       "source": "/alshafaq-digital.html",
       "destination": "/alshafaq-festival/digital",
       "permanent": true
+    },
+    {
+      "source": "/scd-theater-festival.html",
+      "destination": "/scd-theater-festival",
+      "permanent": true
+    },
+    {
+      "source": "/scd-theater-about.html",
+      "destination": "/scd-theater-festival/about",
+      "permanent": true
+    },
+    {
+      "source": "/scd-theater-digital.html",
+      "destination": "/scd-theater-festival/digital",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -107,6 +122,18 @@
     {
       "source": "/alshafaq-festival/digital",
       "destination": "/alshafaq-digital.html"
+    },
+    {
+      "source": "/scd-theater-festival",
+      "destination": "/scd-theater-festival.html"
+    },
+    {
+      "source": "/scd-theater-festival/about",
+      "destination": "/scd-theater-about.html"
+    },
+    {
+      "source": "/scd-theater-festival/digital",
+      "destination": "/scd-theater-digital.html"
     }
   ],
   "headers": [
