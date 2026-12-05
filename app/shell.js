@@ -375,6 +375,8 @@
     else if (goQ === "packages") S.sub = { name: "packages" };
     else if (goQ === "games") S.sub = { name: "games" };
     else if (goQ === "soon" && q.get("k")) S.sub = { name: "soon", id: q.get("k") };
+    // دخول من صفحة فعالية (عرض، تذاكري…) ← شريط الفعالية نفسها وليس الشريط العام
+    if (q.has("e") && (goQ || q.get("tab")) && !isAdmin()) S.focusEv = true;
     if (S.after) { const a = S.after; S.after = null; return startIntent(a); }
     render();
   }
@@ -2201,7 +2203,7 @@
       if (!x) return `${head("العرض")}<div class="pad"><div class="empty card">العرض غير متاح</div></div>`;
       const row = (k, v) => v ? `<div class="between" style="border-bottom:1px solid var(--sand-2);padding:8px 0;gap:12px"><span class="muted">${k}</span><b style="text-align:left">${esc(v)}</b></div>` : "";
       return `${head(x.title)}<div class="pad stack wrap-md">
-        <div class="show-hero">${x.poster ? `<img src="${esc(img(x.poster))}" alt="بوستر ${esc(x.title)}">` : `<span class="show-ph">${bi("ticket")}</span>`}</div>
+        <div class="show-hero"${((evById(EV) || {}).colors || {}).from ? ` style="background:linear-gradient(160deg, ${esc(evById(EV).colors.from)}, ${esc(evById(EV).colors.to || evById(EV).colors.from)})"` : ""}>${x.poster ? `<img src="${esc(img(x.poster))}" alt="بوستر ${esc(x.title)}">` : `<span class="show-ph">${bi("ticket")}</span>`}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap"><span class="st st-purple">${esc(SH_KIND[x.kind] || "عرض")}</span><span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span></div>
         <div class="card" style="padding:6px 16px">${row("الفرقة", x.troupe)}${row("الإخراج", x.director)}${row("اليوم", x.date ? arDay(x.date) : "")}${row("الوقت", arTime(x.time))}
           ${row("المكان", x.venue)}${row("المدة", x.duration ? x.duration + " دقيقة" : "")}${row("الفئة العمرية", x.age)}</div>
@@ -2944,7 +2946,7 @@
     const a = b.dataset.a;
     if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = S.tab === "home" && S.focusEv ? { name: "evhome" } : null; S.authOpen = false; render(); }
     else if (a === "sub") { S.sub = { name: b.dataset.name, id: b.dataset.id, title: b.dataset.title }; render(); }
-    else if (a === "back") { if (S.sub && S.sub.name === "evhome") S.focusEv = false; const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
+    else if (a === "back") { if (S.sub && S.sub.name === "evhome") S.focusEv = false; const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = S.focusEv && S.sub && S.sub.name !== "evhome" ? { name: "evhome" } : null; render(); } }
     else if (a === "ovl-close") closeOverlay();
     else if (a === "map-pin") {
       if (ME && b.closest("#meBody")) { ME.sel = ME.sel === b.dataset.id ? null : b.dataset.id; ME.moving = false; return paintEditor(); }
