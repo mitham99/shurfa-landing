@@ -105,7 +105,7 @@ window.SHURFA_DATA = {
       image: "",
       icon: "i-festival",
       colors: { from: "#7E1F5C", to: "#5A2A78", accent: "#F7C548" },
-      tags: ["8 عروض مسرحية", "جوائز 5,000 ريال", "تذاكر رقمية"],
+      tags: ["8 عروض مسرحية", "حجز المقاعد", "جوائز 5,000 ريال"],
       theme: {
         primary: "#F7C548",
         secondary: "#A8235F",
@@ -113,9 +113,10 @@ window.SHURFA_DATA = {
         soft: "#FFF5DA",
         accents: [ { c: "#F7C548", ink: "#1A0F1F" }, { c: "#A8235F", ink: "#fff" }, { c: "#5A2A78", ink: "#fff" } ]
       },
-      /* تظهر للزوار بعد تفعيلها من لوحة الإدارة (ظهور الفعالية) */
+      /* فعالية مسرحية: العروض وحجز المقاعد فقط (بدون جواز أو ألعاب أو باقات أو سوار) */
       page: {
-        services: [],
+        kind: "theater",
+        services: ["shows"],
         eyebrow: "مسقط، سلطنة عُمان",
         title: "مهرجان الشفق التجريبي",
         titleHl: "نحو مسرح جديد",
