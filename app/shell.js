@@ -108,9 +108,9 @@
     const R = st === "profile" ? profRole() : (S.role || "visitor");
     const evName = ev ? esc(ev.name.split("—")[0].trim()) : "";
     const TL = {
-      visitor: ["أهلًا بك في شُرفة", (isOffers() ? "سجّل دخولك لشراء جوازك الرقمي وخصومات الأكشاك" : "سجّل دخولك لشراء جوازك الرقمي وجمع الأختام") + (evName ? " في " + evName : "") + "."],
+      visitor: isTheater() ? ["أهلًا بك في شُرفة", "سجّل دخولك لحجز مقاعد العروض" + (evName ? " في " + evName : "") + "، وتنحفظ تذاكرك في حسابك."] : ["أهلًا بك في شُرفة", (isOffers() ? "سجّل دخولك لشراء جوازك الرقمي وخصومات الأكشاك" : "سجّل دخولك لشراء جوازك الرقمي وجمع الأختام") + (evName ? " في " + evName : "") + "."],
       partner: ["بوابة الشركاء", "شريك" + (evName ? " في " + evName : "") + (isOffers() ? ": أدر كشكك وعرضك وامسح جوازات الزوار." : ": أدر كشكك وبطاقة الولاء وامسح جوازات الزوار.")],
-      organizer: ["دخول المنظمين", "منظم" + (evName ? " في " + evName : "") + ": اعتمد جوازات الزوار بعد الدفع."],
+      organizer: ["دخول المنظمين", "منظم" + (evName ? " في " + evName : "") + (isTheater() ? ": امسح تذاكر العروض عند باب المسرح." : ": اعتمد جوازات الزوار بعد الدفع.")],
       admin: ["إدارة شُرفة", "دخول فريق إدارة المنصة: اعتماد المنظمين والشركاء ومتابعة المؤشرات."]
     };
     const T = {
@@ -141,7 +141,10 @@
     if (st === "who") {
       const pick = !!A.session.get("pick");
       const evs = shownEvents();
-      const roles = [
+      const roles = isTheater() ? [
+        ["visitor", "زائر", "ticket", "#7E1F5C", "#5A2A78", evName ? `احجز مقعدك في عروض ${evName}، وتذكرتك في جوالك` : "احجز مقعدك في العروض"],
+        ["organizer", "منظم", "scan", "#14524F", "#1E7C7A", evName ? `امسح تذاكر عروض ${evName} عند باب المسرح` : "امسح تذاكر العروض عند الباب"]
+      ] : [
         ["visitor", "زائر", "award", "#2A1E40", "#4A3870", isOffers() ? (evName ? `اشترِ جواز ${evName} واستمتع بخصومات الأكشاك` : "اشترِ الجواز الرقمي واستمتع بالخصومات") : evName ? `اشترِ جواز ${evName} واجمع أختام الأكشاك` : "اشترِ الجواز الرقمي واجمع الأختام"],
         ["partner", "شريك", "users", "#7A4F00", "#B07400", isOffers() ? (evName ? `سجّل كشكك في ${evName} وحدد خصمك` : "سجّل مشروعك وحدد خصمك") : evName ? `سجّل كشكك في ${evName} وصمّم بطاقة الولاء` : "سجّل مشروعك وصمّم بطاقة الولاء"],
         ["organizer", "منظم", "scan", "#14524F", "#1E7C7A", evName ? `اعتمد جوازات الزوار في ${evName}` : "اعتمد جوازات زوار فعاليتك"]
@@ -442,9 +445,12 @@
     if (isAdmin()) return [["admin", "الإدارة", "shield"], ["home", "الرئيسية", "home"], ["events", "الفعاليات", "compass"], ["pass", "الجواز", "award"], ["account", "حسابي", "user"]];
     // شريط الزائر السفلي: الرئيسية · تذاكري · الجواز · الخريطة · حسابي (الموظف: «عملي» مكان «تذاكري»)
     const t = [["home", "الرئيسية", "home"]];
+    if (isTheater() && !isWorker()) { t.push(["shows", "العروض", "ticket"], ["mine", "تذاكري", "list"], ["account", S.me ? "حسابي" : "دخول", "user"]); return t; }
     if (isWorker()) { const n = [isStaff(), isOrg(), isOperator(), isProvider()].filter(Boolean).length; t.push(["work", n > 1 ? "عملي" : isStaff() ? "كشكي" : isOrg() ? "الاعتماد" : isOperator() ? "لعبتي" : "القسائم", "scan"]); }
     else t.push(["mine", "تذاكري", "ticket"]);
-    t.push(["pass", "الجواز", "award"], ["map", "الخريطة", "map"], ["account", S.me ? "حسابي" : "دخول", "user"]);
+    if (isTheater()) t.push(["shows", "العروض", "ticket"]);
+    else t.push(["pass", "الجواز", "award"], ["map", "الخريطة", "map"]);
+    t.push(["account", S.me ? "حسابي" : "دخول", "user"]);
     return t;
   }
   // في القائمة العلوية فقط (لا تزدحم بها الشاشة السفلية)
@@ -496,7 +502,7 @@
     window.scrollTo(0, 0);
     if (S.sub && SUB[S.sub.name]) { const h = SUB[S.sub.name](S.sub); if (typeof h === "string") scr.innerHTML = h; afterSub(S.sub); return; }
     if (isAdmin() && !allTabs().some((t) => t[0] === S.tab) && !["mine", "map"].includes(S.tab)) S.tab = "admin";
-    ({ home: renderHome, pass: renderPass, work: renderWork, admin: renderAdmin, events: renderEvents, account: renderAccount, mine: renderMine, map: renderMap }[S.tab] || renderHome)();
+    ({ home: renderHome, pass: renderPass, work: renderWork, admin: renderAdmin, events: renderEvents, account: renderAccount, mine: renderMine, map: renderMap, shows: renderShowsTab }[S.tab] || renderHome)();
   }
   const head = (title, back = true, extra = "") => `<div class="phead">${back ? `<button class="iconbtn" data-a="back" aria-label="رجوع">${ic("back", 24, 2)}</button>` : ""}<h2>${esc(title)}</h2>${extra}</div>`;
   const loginBtn = () => `<button class="btn btn-dark btn-sm" data-a="login" style="width:auto;padding:0 16px">${ic("user", 18)} دخول</button>`;
@@ -722,6 +728,22 @@
     } catch (e) { showRes("err", "x", errMsg(e), e.code === "voucher_other_provider" ? "اطلب من الزائر يستخدمها عند المزوّد المكتوب اسمه فيها." : "", scanNextBtn(), 7000); }
   }
 
+  /* ---------- تبويب «العروض» للفعاليات المسرحية ---------- */
+  async function renderShowsTab() {
+    const ev = evById(EV) || {}, nm = esc((ev.name || "").split("—")[0].trim());
+    scr.innerHTML = `${head("العروض", false)}<div class="pad stack" id="shTab"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`;
+    S.evShows = null; const L = await loadEvShows(); const box = $("#shTab"); if (!box) return;
+    if (!L.length) { box.innerHTML = `<div class="empty card">${bi("ticket")}<b>العروض تُعلن قريبًا</b><span>جدول عروض ${nm} ينزل هنا أول ما تعلنه إدارة المهرجان.</span></div>`; return; }
+    const days = [...new Set(L.map((x) => x.date || ""))];
+    box.innerHTML = `<p class="sub">${nm} · احجز مقعدك، وتذكرتك تنحفظ في «تذاكري».</p>` + days.map((d) => `<h3 class="sec-t" style="margin-top:6px">${d ? esc(arDay(d)) : "مواعيد تُعلن"}</h3>` +
+      L.filter((x) => (x.date || "") === d).map((x) => `<button class="card row show-row" data-a="sub" data-name="show" data-id="${esc(x.id)}">
+        <span class="sr-poster">${x.poster ? `<img src="${esc(img(x.poster))}" alt="" loading="lazy">` : bi("ticket")}</span>
+        <span class="grow stack" style="gap:3px;text-align:right"><b style="font-size:15.5px">${esc(x.title)}</b>${x.troupe ? `<span class="sub">${esc(x.troupe)}</span>` : ""}
+          <span class="sub" style="color:var(--ink)">${x.time ? esc(arTime(x.time)) : "الوقت يُعلن"}${x.venue ? " · " + esc(x.venue) : ""}</span>
+          <span class="row" style="gap:6px;flex-wrap:wrap">${x.status !== "scheduled" ? `<span class="st ${SH_ST[x.status][1]}">${SH_ST[x.status][0]}</span>` : x.booking ? (x.left === 0 ? '<span class="st st-mute">اكتملت المقاعد</span>' : `<span class="st st-ok">الحجز متاح${x.left != null && x.left <= 20 ? " · باقي " + x.left : ""}</span>`) : '<span class="st st-mute">الحجز قريبًا</span>'}</span></span>
+        ${ic("fwd", 16, 2)}</button>`).join("")).join("");
+  }
+
   /* ---------- عروض الفعالية في التطبيق ---------- */
   async function loadEvShows() {
     if (S.evShows && S.evShows.ev === EV) return S.evShows.list;
@@ -775,7 +797,7 @@
           ${ev.hours || (ev.db && ev.db.location) ? `${ev.hours ? `<span class="row" style="gap:6px">${ic("clock", 16)}${esc(ev.hours)}</span>` : ""}${ev.location ? `<span class="row" style="gap:6px">${ic("pin", 16)}${esc(ev.location)}</span>` : ""}`
             : ev.page && ev.page.facts ? ev.page.facts.slice(1, 3).map((f) => `<span class="row" style="gap:6px">${ic(f.icon === "i-pin" ? "pin" : "clock", 16)}${esc(f.text)}</span>`).join("") : ""}</div>
         ${ref && ref.status === "active" ? `<button class="btn btn-soft" data-a="go-tab" data-tab="pass" style="margin-top:4px">${ic("qr", 20)} اعرض جوازي للكشك</button>`
-          : `<button class="btn btn-soft" data-a="sub" data-name="event" data-id="${esc(EV)}" style="margin-top:4px">تفاصيل الفعالية وخدماتها</button>`}
+          : isTheater() ? `<button class="btn btn-soft" data-a="go-tab" data-tab="shows" style="margin-top:4px">${bi("ticket")} جدول العروض واحجز مقعدك</button>` : `<button class="btn btn-soft" data-a="sub" data-name="event" data-id="${esc(EV)}" style="margin-top:4px">تفاصيل الفعالية وخدماتها</button>`}
       </section>
       <div class="sp"></div>
       ${canSell() || ref ? `<div class="pad">${passCard}</div><div class="sp"></div>` : ""}
@@ -897,6 +919,11 @@
   }
 
   /* ---------- خدمات الفعالية: التذاكر · الباقات · الجواز · سوار الأمان ---------- */
+  /* نوع الفعالية: «مسرحية» (عروض وحجز مقاعد) أو مهرجان خدمات (جواز، ألعاب، باقات، سوار)
+     يُحدَّد من data.js: page.kind = "theater" أو وجود "shows" في page.services */
+  const evSvc = (id = EV) => { const e = evById(id) || {}; return (e.page && e.page.services) || []; };
+  const isTheater = (id = EV) => { const e = evById(id) || {}; return !!(e.page && (e.page.kind === "theater" || (e.page.services || []).includes("shows"))); };
+  const hasSvc = (k, id = EV) => { if (isTheater(id)) return k === "shows"; const l = evSvc(id); return l.length ? l.includes(k) : k === "passport"; };
   const featList = (e) => { const l = (e && e.page && e.page.services) || []; return l.length ? l.filter((k) => ["tickets", "packages", "passport", "safety"].includes(k)) : ["passport"]; };
   function feat(k, e, cur) {
     const F = {
@@ -1344,6 +1371,19 @@
   async function renderOrg(sw) {
     const list = orgEvents(), id = orgEv(), ev = list.find((e) => e.id === id) || {};
     onScan = orgLookup; onBand = orgBand; onBandOrder = orgBandOrder; onShowTicket = orgShowTicket;
+    if (isTheater(id)) {
+      scr.innerHTML = `<div class="ohead" style="background:linear-gradient(150deg,#7E1F5C,#5A2A78)">${sw}
+          <div><div style="font-size:12.5px;opacity:.85">منظم · ${esc(firstName(myName()))}</div><h2>${esc((ev.name || "").split("—")[0].trim())}</h2></div>
+          ${list.length > 1 ? `<select data-c="org-event" aria-label="الفعالية">${list.map((e) => `<option value="${esc(e.id)}" ${e.id === id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}
+          <span style="font-size:13px;opacity:.9">امسح تذكرة الزائر عند باب المسرح، وتأكد من العرض وعدد المقاعد، وبعدها سجّل دخوله.</span></div>
+        <div class="pad stack" style="padding-top:16px">
+          ${scanUI("امسح تذكرة العرض", "عند باب المسرح · تسجيل الدخول")}
+          <p class="sub" style="text-align:center">الزائر يعرض التذكرة من «تذاكري» في جواله. التذكرة تدخل مرة وحدة بس.</p>
+        </div>`;
+      onScan = () => showRes("warn", "award", "هذا مو تذكرة عرض", "امسح <b>تذكرة العرض</b> من «تذاكري» في جوال الزائر.", scanNextBtn(), 6000);
+      onBand = null; onBandOrder = null;
+      return;
+    }
     scr.innerHTML = `<div class="ohead">${sw}
         <div><div style="font-size:12.5px;opacity:.85">منظم · ${esc(firstName(myName()))}</div><h2>${esc((ev.name || "").split("—")[0].trim())}</h2></div>
         ${list.length > 1 ? `<select data-c="org-event" aria-label="الفعالية">${list.map((e) => `<option value="${esc(e.id)}" ${e.id === id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}
@@ -1842,10 +1882,10 @@
       scr.innerHTML = `${head("حسابي", false)}
         <div class="pad stack">
           <div class="card stack" style="align-items:center;text-align:center;gap:10px;padding:26px 18px"><span class="avatar lg">${ic("user", 26)}</span>
-            <b style="font-size:18px">سجّل دخولك إلى شُرفة</b><span class="sub">${isOffers() ? "لشراء الجواز الرقمي والاستفادة من خصومات الأكشاك" : "لشراء الجواز الرقمي وجمع الأختام"}، أو للتسجيل كشريك.</span>
+            <b style="font-size:18px">سجّل دخولك إلى شُرفة</b><span class="sub">${isTheater() ? "لحجز مقاعد العروض وحفظ تذاكرك في حسابك." : (isOffers() ? "لشراء الجواز الرقمي والاستفادة من خصومات الأكشاك" : "لشراء الجواز الرقمي وجمع الأختام") + "، أو للتسجيل كشريك."}</span>
             <button class="btn btn-dark" data-a="login">تسجيل الدخول</button><button class="btn btn-line" data-a="signup">إنشاء حساب</button></div>
           <div class="card" style="padding:0;overflow:hidden">
-            <button class="menu-btn" data-a="partner-login">${ic("users", 20)}<span class="grow">بوابة الشركاء (دخول أو تسجيل)</span>${ic("fwd", 16, 2)}</button>
+            ${isTheater() ? "" : `<button class="menu-btn" data-a="partner-login">${ic("users", 20)}<span class="grow">بوابة الشركاء (دخول أو تسجيل)</span>${ic("fwd", 16, 2)}</button>`}
             <button class="menu-btn" data-a="org-login">${ic("chart", 20)}<span class="grow">دخول المنظمين</span>${ic("fwd", 16, 2)}</button>
             <button class="menu-btn" data-a="go-tab" data-tab="events">${ic("compass", 20)}<span class="grow">فعاليات شُرفة</span>${ic("fwd", 16, 2)}</button>
             <a class="menu-btn" href="privacy.html">${ic("shield", 20)}<span class="grow">الخصوصية والبيانات</span>${ic("fwd", 16, 2)}</a>
@@ -1864,11 +1904,13 @@
         <div class="tags" style="margin-top:10px">${roles.join("")}</div></div>
       <div class="sp"></div>
       <div class="pad"><div class="card" style="padding:0;overflow:hidden">
+        ${isTheater() ? `<button class="menu-btn" data-a="go-tab" data-tab="shows">${bi("ticket")}<span class="grow">عروض الفعالية</span>${ic("fwd", 16, 2)}</button>
+        <button class="menu-btn" data-a="go-tab" data-tab="mine">${ic("list", 20)}<span class="grow">تذاكري</span>${ic("fwd", 16, 2)}</button>` : `
         <button class="menu-btn" data-a="go-tab" data-tab="pass">${ic("award", 20)}<span class="grow">جوازي الرقمي</span>${ic("fwd", 16, 2)}</button>
         <button class="menu-btn" data-a="go-tab" data-tab="mine">${bi("ticket")}<span class="grow">تذاكري وباقاتي وأساوري</span>${(S.tickets || []).length ? `<span class="st st-ok">${S.tickets.length}</span>` : ""}${ic("fwd", 16, 2)}</button>
         <button class="menu-btn" data-a="go-tab" data-tab="map">${bi("map")}<span class="grow">خريطة المهرجان</span>${ic("fwd", 16, 2)}</button>
         <button class="menu-btn" data-a="sub" data-name="bands">${bi("band")}<span class="grow">سوار الأمان (أساوري)</span>${(S.bands || []).length ? `<span class="st st-ok">${S.bands.length}</span>` : ""}${ic("fwd", 16, 2)}</button>
-        <button class="menu-btn" data-a="sub" data-name="partner">${ic("users", 20)}<span class="grow">${S.me.partner ? (isOffers() ? "بيانات الشريك والعرض" : "بيانات الشريك وبطاقة الولاء") : "انضم كشريك"}</span>${ic("fwd", 16, 2)}</button>
+        <button class="menu-btn" data-a="sub" data-name="partner">${ic("users", 20)}<span class="grow">${S.me.partner ? (isOffers() ? "بيانات الشريك والعرض" : "بيانات الشريك وبطاقة الولاء") : "انضم كشريك"}</span>${ic("fwd", 16, 2)}</button>`}
         ${isWorker() ? `<button class="menu-btn" data-a="go-tab" data-tab="work">${ic("scan", 20)}<span class="grow">${isStaff() ? "واجهة الكشك" : isOrg() ? "اعتماد الجوازات" : "مشغّل اللعبة"}</span>${ic("fwd", 16, 2)}</button>` : ""}
         ${isOrg() ? "" : `<button class="menu-btn" data-a="sub" data-name="orgapply">${ic("chart", 20)}<span class="grow">سجّل كمنظم فعالية</span>${S.me.org_request === "pending" ? '<span class="st st-warn">قيد المراجعة</span>' : ""}${ic("fwd", 16, 2)}</button>`}
         ${isAdmin() ? `<button class="menu-btn" data-a="go-tab" data-tab="admin">${ic("shield", 20)}<span class="grow">إدارة شُرفة</span>${ic("fwd", 16, 2)}</button>
@@ -1896,11 +1938,13 @@
     return S.bandOrders;
   }
   const bandPrice = () => { const e = EVDB[EV] || {}; return e.band_price == null ? null : e.band_price; };
-  const mineShop = () => `<h3 class="sec-t">احجز واشترِ</h3>
+  const mineShop = () => isTheater() ? `<h3 class="sec-t">احجز مقعدك</h3>
+    <div class="feat-grid"><button class="feat" data-a="go-tab" data-tab="shows" style="--c1:#A8235F;--c2:#5A2A78"><span class="feat-ico">${bi("ticket")}</span><span class="grow"><b>عروض ${esc(((evById(EV) || {}).name || "").split("—")[0].trim())}</b><span class="sub">جدول العروض وحجز المقاعد</span></span></button></div>`
+    : `<h3 class="sec-t">احجز واشترِ</h3>
     <div class="feat-grid">
-      <button class="feat" data-a="sub" data-name="games" style="--c1:#F5A623;--c2:#9A5B00"><span class="feat-ico">${bi("ticket")}</span><span class="grow"><b>تذاكر الألعاب</b><span class="sub">احجز وادفع لمشغّل اللعبة</span></span></button>
-      <button class="feat" data-a="sub" data-name="packages" style="--c1:#E4573D;--c2:#8E2A17"><span class="feat-ico">${bi("box")}</span><span class="grow"><b>الباقات</b><span class="sub">الفرد والعائلة والربع</span></span></button>
-      <button class="feat" data-a="sub" data-name="bands" style="--c1:#2CA6A4;--c2:#14524F"><span class="feat-ico">${bi("band")}</span><span class="grow"><b>سوار الأمان</b><span class="sub">${bandPrice() != null ? "اطلبه من التطبيق واستلمه من منصة المنظمين" : "لراحة بالك على أطفالك"}</span></span></button>
+      ${hasSvc("tickets") ? `<button class="feat" data-a="sub" data-name="games" style="--c1:#F5A623;--c2:#9A5B00"><span class="feat-ico">${bi("ticket")}</span><span class="grow"><b>تذاكر الألعاب</b><span class="sub">احجز وادفع لمشغّل اللعبة</span></span></button>` : ""}
+      ${hasSvc("packages") ? `<button class="feat" data-a="sub" data-name="packages" style="--c1:#E4573D;--c2:#8E2A17"><span class="feat-ico">${bi("box")}</span><span class="grow"><b>الباقات</b><span class="sub">الفرد والعائلة والربع</span></span></button>` : ""}
+      ${hasSvc("safety") ? `<button class="feat" data-a="sub" data-name="bands" style="--c1:#2CA6A4;--c2:#14524F"><span class="feat-ico">${bi("band")}</span><span class="grow"><b>سوار الأمان</b><span class="sub">${bandPrice() != null ? "اطلبه من التطبيق واستلمه من منصة المنظمين" : "لراحة بالك على أطفالك"}</span></span></button>` : ""}
     </div>`;
   const BO_ST = { pending: ["بانتظار الدفع والاستلام", "st-warn"], delivered: ["استلمته", "st-ok"] };
   function bandOrderHTML(o) {
@@ -1917,7 +1961,7 @@
     scr.innerHTML = `${head("تذاكري", false)}<div class="pad stack" id="mineBody"><div class="skel"></div><div class="skel"></div></div><div class="sp"></div>`;
     const box = () => $("#mineBody");
     if (!S.me) {
-      box().innerHTML = `<div class="empty card">${bi("ticket")}<b>تذاكرك وباقاتك وأساورك في مكان واحد</b><span>سجّل دخولك لتشوفها وتعرض رموزها.</span>
+      box().innerHTML = `<div class="empty card">${bi("ticket")}<b>${isTheater() ? "تذاكر عروضك في مكان واحد" : "تذاكرك وباقاتك وأساورك في مكان واحد"}</b><span>سجّل دخولك لتشوفها وتعرض رموزها.</span>
         <button class="btn btn-cta" data-a="login" style="max-width:260px">${ic("user", 18)} دخول</button></div>${mineShop()}`;
       return;
     }
@@ -1951,7 +1995,7 @@
         <span class="grow"><b>${esc(k.name)}</b><span class="sub" style="display:block">${open ? `${open} من ${k.lines.length} متبقية · اعرض رمز جوازك عند كل كشك` : "استخدمت كل مكوّناتها"}</span></span>${ic("fwd", 16, 2)}</button>`; }).join("");
     if (BO.length || BD.length) h += sec("سوار الأمان", BD.length ? `${BD.length} مرتبط` : "") + BO.map(bandOrderHTML).join("")
       + (BD.length ? `<button class="card row" data-a="sub" data-name="bands" style="gap:12px"><span class="ico-tile" style="background:var(--teal-soft);color:var(--teal-ink)">${bi("band")}</span><span class="grow"><b>أساوري المرتبطة</b><span class="sub" style="display:block">${BD.map((b) => esc(b.child || "سوار " + serial(b.serial))).join("، ")}</span></span>${ic("fwd", 16, 2)}</button>` : "");
-    if (!h) h = `<div class="empty card">${bi("ticket")}<b>ما عندك شي هنا بعد</b><span>تذاكر الألعاب والباقات وطلبات سوار الأمان تظهر هنا مع رموزها.</span></div>`;
+    if (!h) h = `<div class="empty card">${bi("ticket")}<b>ما عندك شي هنا بعد</b><span>${isTheater() ? "تذاكر العروض اللي تحجزها تظهر هنا برمز QR." : "تذاكر الألعاب والباقات وطلبات سوار الأمان تظهر هنا مع رموزها."}</span></div>`;
     if (used) h += `<p class="sub" style="text-align:center">${used === 1 ? "تذكرة مستخدمة" : used + " تذاكر مستخدمة"} · <button class="linkbtn" data-a="sub" data-name="tickets" style="display:inline;padding:0;min-height:auto">السجل</button></p>`;
     box().innerHTML = h + mineShop();
     document.querySelectorAll("#mineBody .tqr:not(.bo-qr):not(.vqr):not(.sqr)").forEach((el) => A.qr(el, "SHURFA-T:" + el.dataset.code, 120));
@@ -2104,7 +2148,7 @@
   }
 
   const SUB = {
-    evhome() { renderEventHome(); },
+    evhome() { S.focusEv = true; renderEventHome(); },
     show(o) {
       const x = ((S.evShows && S.evShows.list) || []).find((y) => y.id === o.id);
       if (!x) return `${head("العرض")}<div class="pad"><div class="empty card">العرض غير متاح</div></div>`;
@@ -2141,14 +2185,14 @@
           <div class="evc full" style="cursor:default"><span class="img" style="height:180px;background-image:url('${esc(img(e.image))}');background-color:${esc((e.colors || {}).from || "#2A1E40")};background-position:${esc(e.imagePosition || "center")}">${statusChip(e.status)}</span>
             <span class="b"><span class="sub row" style="gap:6px">${ic("pin", 14)}${esc(e.location || "")}</span><span class="sub row" style="gap:6px">${ic("cal", 14)}${esc(e.date || e.dateNote || "يُعلن قريبًا")}</span>
             <p style="font-size:14.5px;margin-top:4px">${esc(e.summary || "")}</p></span></div>
-          ${svcs.length ? `<h3 class="sec-t">خدماتك في هذه الفعالية</h3><div class="feat-grid">${featList(e).map((k) => { const f = feat(k, e, isCur); return `<button class="feat" ${f.a} style="--c1:${f.c1};--c2:${f.c2}">
+          ${isTheater(e.id) ? `<button class="btn btn-cta" data-a="ev-open" data-id="${esc(e.id)}">${bi("ticket")} العروض واحجز مقعدك</button>` : svcs.length ? `<h3 class="sec-t">خدماتك في هذه الفعالية</h3><div class="feat-grid">${featList(e).map((k) => { const f = feat(k, e, isCur); return `<button class="feat" ${f.a} style="--c1:${f.c1};--c2:${f.c2}">
               <span class="feat-ico">${bi(f.main)}</span><span class="grow"><b>${esc(f.t)}</b><span class="sub">${esc(f.d)}</span></span>
               ${f.soon ? '<span class="st st-mute">قريبًا</span>' : '<span class="st st-ok">متاح</span>'}</button>`; }).join("")}</div>`
             : `<div class="card flat sub">نعمل مع المنظمين على إعداد خدمات الفعالية داخل شُرفة. سنعلن عنها فور إطلاقها.</div>`}
           ${!isCur ? `<button class="btn btn-cta" data-a="ev-go" data-id="${esc(e.id)}" data-go="home">ادخل تجربة ${esc((e.name || "").split("—")[0].trim())} في التطبيق</button>` : ""}
           ${isCur && canSell() ? (ref ? `<button class="btn btn-dark" data-a="go-tab" data-tab="pass">${ic("award", 20)} جوازي في هذه الفعالية</button>`
             : `<button class="btn btn-cta" data-a="buy">${ic("award", 20)} ${price() ? "اشترِ الجواز الرقمي · " + fmtPrice(price()) : "احصل على الجواز الرقمي مجانًا"}</button>`) : ""}
-          ${isCur ? `<button class="btn btn-line" data-a="partner-join">${ic("users", 18)} سجّل كشريك في هذه الفعالية</button>` : ""}
+          ${isCur && !isTheater(e.id) ? `<button class="btn btn-line" data-a="partner-join">${ic("users", 18)} سجّل كشريك في هذه الفعالية</button>` : ""}
           ${e.url ? `<a class="btn btn-soft" href="${esc(img(e.url))}">صفحة الفعالية ${ic("ext", 16, 2)}</a>` : ""}
         </div><div class="sp"></div>`;
     },
@@ -2851,9 +2895,9 @@
     if (ev.target.closest("#menuBtn")) { const d = $("#drawer"), open = d.hidden; d.hidden = !open; $("#menuBtn").setAttribute("aria-expanded", String(open)); return; }
     const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a;
-    if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = null; S.authOpen = false; render(); }
+    if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = S.tab === "home" && S.focusEv ? { name: "evhome" } : null; S.authOpen = false; render(); }
     else if (a === "sub") { S.sub = { name: b.dataset.name, id: b.dataset.id, title: b.dataset.title }; render(); }
-    else if (a === "back") { const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
+    else if (a === "back") { if (S.sub && S.sub.name === "evhome") S.focusEv = false; const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
     else if (a === "ovl-close") closeOverlay();
     else if (a === "map-pin") {
       if (ME && b.closest("#meBody")) { ME.sel = ME.sel === b.dataset.id ? null : b.dataset.id; ME.moving = false; return paintEditor(); }
