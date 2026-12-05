@@ -444,6 +444,13 @@
   function tabs() {
     if (isAdmin()) return [["admin", "الإدارة", "shield"], ["home", "الرئيسية", "home"], ["events", "الفعاليات", "compass"], ["pass", "الجواز", "award"], ["account", "حسابي", "user"]];
     // شريط الزائر السفلي: الرئيسية · تذاكري · الجواز · الخريطة · حسابي (الموظف: «عملي» مكان «تذاكري»)
+    // الصفحة الرئيسية العامة: شريط عام. داخل فعالية: شريط الفعالية نفسها
+    if (!S.focusEv) {
+      const g = [["home", "الرئيسية", "home"], ["events", "الفعاليات", "compass"]];
+      if (isWorker()) g.push(["work", isOrg() ? "المنظم" : isStaff() ? "كشكي" : isOperator() ? "لعبتي" : "القسائم", "scan"]);
+      g.push(["mine", "تذاكري", "ticket"], ["account", S.me ? "حسابي" : "دخول", "user"]);
+      return g;
+    }
     const t = [["home", "الرئيسية", "home"]];
     if (isTheater() && !isWorker()) { t.push(["shows", "العروض", "ticket"], ["mine", "تذاكري", "list"], ["account", S.me ? "حسابي" : "دخول", "user"]); return t; }
     if (isWorker()) { const n = [isStaff(), isOrg(), isOperator(), isProvider()].filter(Boolean).length; t.push(["work", n > 1 ? "عملي" : isStaff() ? "كشكي" : isOrg() ? "الاعتماد" : isOperator() ? "لعبتي" : "القسائم", "scan"]); }
@@ -454,7 +461,7 @@
     return t;
   }
   // في القائمة العلوية فقط (لا تزدحم بها الشاشة السفلية)
-  const navExtra = () => isAdmin() ? [] : [["events", "الفعاليات", "compass"]].concat(isWorker() ? [["mine", "تذاكري", "ticket"]] : []);
+  const navExtra = () => isAdmin() ? [] : [["events", "الفعاليات", "compass"]].concat(isWorker() ? [["mine", "تذاكري", "ticket"]] : []).filter((x) => !tabs().some((t) => t[0] === x[0]));
   const allTabs = () => tabs().concat(navExtra());
   function renderBar() {
     const btn = ([k, l, i]) => `<button data-a="go-tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${ic(i, 22, S.tab === k ? 2.1 : 1.8)}<span>${l}</span></button>`;
@@ -498,6 +505,8 @@
     stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null; onVoucher = null; onShowTicket = null;
     pushNav();
     scr.className = "screen";
+    if (S.sub && S.sub.name === "evhome") S.focusEv = true;
+    else if (S.tab === "home" && !S.sub) S.focusEv = false;
     renderBar();
     window.scrollTo(0, 0);
     if (S.sub && SUB[S.sub.name]) { const h = SUB[S.sub.name](S.sub); if (typeof h === "string") scr.innerHTML = h; afterSub(S.sub); return; }
@@ -553,31 +562,69 @@
     try { const l = await A.rpc("list_promos"); S.promos = Array.isArray(l) ? l : []; } catch (e) { S.promos = S.promos || []; }
     return S.promos;
   }
+  // بطاقة فعالية كبيرة: تفتح صفحة الفعالية الخاصة بها (صفحة الهبوط)، أو صفحتها في التطبيق إذا ما لها صفحة
+  const hubEvCard = (e) => { const c = e.colors || {}, h = e.url && !/^app\//.test(e.url) ? `../${esc(e.url)}` : "";
+    return `${h ? `<a class="hub-ev" href="${h}"` : `<button class="hub-ev" data-a="ev-open" data-id="${esc(e.id)}"`} style="--c1:${esc(c.from || "#2A1E40")};--c2:${esc(c.to || "#4A3870")}">
+            <span class="hub-ev-img"${e.image ? ` style="background-image:url('${esc(img(e.image))}')"` : ""}></span><span class="hub-ev-shade"></span>
+            ${statusChip(e.status)}
+            <span class="hub-ev-b"><b>${esc((e.name || "").split("—")[0].trim())}</b>
+              <span class="hub-ev-m">${e.location ? `<span>${ic("pin", 14)}${esc(e.location)}</span>` : ""}${e.date ? `<span>${ic("cal", 14)}${esc(e.date)}</span>` : ""}</span>
+              <span class="hub-ev-go">${isTheater(e.id) ? "العروض والحجز" : "ادخل المهرجان"} ${ic("fwd", 16, 2.2)}</span></span>
+          ${h ? "</a>" : "</button>"}`; };
   function renderHome() {
+    S.focusEv = false;
     const evs = shownEvents();
-    const promos = () => (S.promos && S.promos.length ? S.promos : fallbackPromos());
+    const slides = [...new Set(evs.map((e) => e.image).filter(Boolean).map((u) => img(u)).concat(["../assets/img/events/sohar-festival.jpg", "../assets/img/events/oman-national-day-banner.jpg", "../assets/img/events/dhahirah-festival.jpg"]))].slice(0, 5);
     scr.innerHTML = `
-      <div class="phead"><div class="grow"><div class="sub">${S.me ? greet() : "أهلًا بك في شُرفة"}</div><h2 style="font-size:21px">${S.me ? esc(firstName(myName())) : "اكتشف فعاليات عُمان"}</h2></div>
-        ${S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي">${esc(firstName(myName()).charAt(0))}</button>` : loginBtn()}</div>
-      <div id="promoWrap">${promoHTML(promos())}</div>
-      <div class="sp"></div>
-      ${isStaff() || isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--teal-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--teal-ink)">${ic(isStaff() ? "scan" : "chart", 22)}</span><span class="grow"><b>${isStaff() ? "واجهة الكشك" : "اعتماد الجوازات"}</b><span class="sub" style="display:block;color:var(--ink)">${isStaff() ? "امسح جوازات الزوار وأضف الأختام" : "امسح رمز الزائر بعد الدفع لتفعيل جوازه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
-      ${isOperator() && !isStaff() && !isOrg() ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--gold-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--gold-ink)">${bi("game")}</span><span class="grow"><b>مشغّل اللعبة</b><span class="sub" style="display:block;color:var(--ink)">امسح تذاكر الزوار: استلم الدفع وسجّل الدخول</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
-      ${S.me && S.me.shurfa_admin ? `<div class="pad"><button class="card row" data-a="go-tab" data-tab="admin" style="gap:14px;background:var(--purple-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--purple)">${ic("shield", 22)}</span><span class="grow"><b>إدارة شُرفة</b><span class="sub" style="display:block;color:var(--ink)">المنظمون والشركاء والمؤشرات</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : ""}
+      <div class="hx-greet">
+        <div><span class="sub">${S.me ? greet() : "أهلًا بك في شُرفة"}</span><b>${S.me ? esc(firstName(myName())) : "وين وجهتك اليوم؟"}</b></div>
+        ${S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي">${esc(firstName(myName()).charAt(0))}</button>` : `<button class="hx-login" data-a="login">${ic("user", 16)} دخول</button>`}
+      </div>
+
+      <section class="hx-hero" aria-label="اكتشف عُمان">
+        <div class="hub-slides" aria-hidden="true">${slides.map((u, i) => `<span style="background-image:url('${esc(u)}');animation-delay:${i * 6}s;--n:${slides.length}"></span>`).join("")}</div>
+        <video class="hub-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" poster="${esc(slides[0] || "")}"><source src="../assets/video/shurfa-hero.mp4" type="video/mp4"></video>
+        <div class="hx-shade"></div>
+        <div class="hx-in">
+          <h1>اكتشف عُمان<br>من شُرفة</h1>
+          <p>مهرجانات ومسرح وتجارب، كلها في مكان واحد.</p>
+          <button class="hx-cta" data-a="hub-events">استكشف الفعاليات ${ic("fwd", 16, 2.2)}</button>
+        </div>
+      </section>
+
+      ${isStaff() || isOrg() ? `<div class="pad" style="padding-top:14px"><button class="card row" data-a="go-tab" data-tab="work" style="gap:14px;background:var(--teal-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--teal-ink)">${ic(isStaff() ? "scan" : "chart", 22)}</span><span class="grow"><b>${isStaff() ? "واجهة الكشك" : "واجهة المنظم"}</b><span class="sub" style="display:block;color:var(--ink)">${isStaff() ? "امسح جوازات الزوار وأضف الأختام" : "امسح التذاكر والجوازات في فعاليتك"}</span></span>${ic("fwd", 18, 2)}</button></div>` : ""}
+      ${S.me && S.me.shurfa_admin ? `<div class="pad" style="padding-top:14px"><button class="card row" data-a="go-tab" data-tab="admin" style="gap:14px;background:var(--purple-soft);box-shadow:none"><span class="ico-tile" style="background:#fff;color:var(--purple)">${ic("shield", 22)}</span><span class="grow"><b>إدارة شُرفة</b><span class="sub" style="display:block;color:var(--ink)">الفعاليات والمنظمون والمؤشرات</span></span>${ic("fwd", 18, 2)}</button></div>` : ""}
+
+      <section class="hx-sec" id="hubEvents">
+        <div class="hx-head"><h2>الفعاليات الحين</h2>${evs.length > 1 ? `<button class="linkbtn" data-a="go-tab" data-tab="events">عرض الكل</button>` : ""}</div>
+        <div class="hx-rail">${evs.length ? evs.map(hubEvCard).join("") : `<div class="card flat sub" style="margin:0 16px">نجهّز فعاليات جديدة، ترقّبها قريبًا.</div>`}</div>
+      </section>
+
+      <section class="hx-sec">
+        <button class="hx-about" data-a="hub-story">
+          <img src="../assets/img/brand/monogram-160.png?v=2" alt="" width="44" height="44">
+          <span class="grow"><b>عن شُرفة</b><span>نافذتك على فعاليات عُمان. اقرأ قصتنا</span></span>${ic("fwd", 18, 2)}
+        </button>
+      </section>
+
+      <div id="promoWrap"></div>
       <div id="wheelWrap"></div>
       <div id="bundlesWrap"></div>
-      <div class="pad between"><h3 class="sec-t">الفعاليات والمهرجانات</h3>${evs.length > 1 ? `<span class="sub">${evs.length} فعاليات</span>` : ""}</div>
-      <div class="pad stack" style="padding-top:10px">${evs.length ? evs.map((e) => eventCard(e, true, true)).join("") : `<div class="card flat sub">نجهّز فعاليات جديدة، ترقّبها قريبًا.</div>`}</div>
       <div class="sp"></div>`;
-    startPromo();
+    const v = $(".hub-video");
+    if (v) {
+      const fail = () => { v.remove(); };
+      v.addEventListener("error", fail, true);
+      const src = v.querySelector("source"); if (src) src.addEventListener("error", fail);
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) v.removeAttribute("autoplay");
+    }
     loadMarket().then(() => { if (S.tab === "home" && !S.sub) { paintWheelCard(); paintBundles(); } });
     loadPromos().then((l) => {
       if (S.tab !== "home" || S.sub || !l.length) return;
       const w = $("#promoWrap"); if (!w) return;
-      w.innerHTML = promoHTML(l); startPromo();
+      w.innerHTML = `<div class="pad"><h3 class="sec-t">عروض مميزة</h3></div>` + promoHTML(l) + `<div class="sp"></div>`; startPromo();
     });
   }
-
 
   /* ---------------- باقات شُرفة + عجلة الحظ + القسائم ---------------- */
   const BCAT = { family: "عائلي", food: "أكل وقهوة", fun: "ترفيه", experience: "تجارب", other: "أخرى" };
@@ -1856,8 +1903,8 @@
   function renderEvents() {
     const list = shownEvents();
     scr.innerHTML = `${head("فعاليات شُرفة", false, S.me ? "" : loginBtn())}
-      <div class="pad stack"><p class="sub">الفعاليات والمهرجانات المستضافة على شُرفة. اضغط على أي فعالية لتفاصيلها وخدماتها.</p>
-      ${list.map((e) => eventCard(e, true)).join("")}</div><div class="sp"></div>`;
+      <div class="pad stack"><p class="sub">الفعاليات والمهرجانات المستضافة على شُرفة. اضغط على أي فعالية وتدخل صفحتها.</p>
+      <div class="hub-ev-list" style="padding:0">${list.map(hubEvCard).join("")}</div></div><div class="sp"></div>`;
   }
 
   /* ---------------- حسابي ---------------- */
@@ -3021,6 +3068,15 @@
           ? `<div class="card flat row" style="gap:10px;width:100%"><span class="grow" style="text-align:right"><b>${esc(x.child || "سوار " + serial(x.serial))}</b><span class="sub" style="display:block">مُبلّغ عنه</span></span><button class="btn btn-line btn-sm" data-a="lost-found" data-code="${esc(x.code)}" style="width:auto">لقيته</button></div>`
           : `<button class="btn btn-cta" data-a="lost-confirm" data-code="${esc(x.code)}" data-serial="${esc(serial(x.serial))}">${esc(x.child || "سوار " + serial(x.serial))}</button>`).join("") });
     }
+    else if (a === "hub-story") {
+      overlay({ k: "story", logo: `<img src="../assets/img/brand/monogram-160.png?v=2" alt="" width="64" height="64" style="margin:0 auto">`, title: "قصة شُرفة",
+        body: `<div style="text-align:right;line-height:1.95;display:flex;flex-direction:column;gap:10px">
+          <p style="margin:0">في كل بيت عُماني قديم <b>شُرفة</b>، منها كان الأهل يطلّون على الحارة ويعرفون وين الفرح الليلة.</p>
+          <p style="margin:0">اليوم الفرح في كل مكان: مهرجان في صحار، ومسرح في مسقط، وأمسية في الجامعة. والزائر يدوّر التفاصيل بين حساب وحساب، والمشاريع الصغيرة تتعب عشان يوصلها أحد.</p>
+          <p style="margin:0">فسوّينا <b>شُرفة</b>: الفعاليات في مكان واحد، وتذكرتك في جوالك، وعروض المشاريع اللي تشارك.</p>
+          <p style="margin:0;font-weight:800;color:var(--purple)">شُرفة… عُمان من زاوية أقرب.</p></div>` });
+    }
+    else if (a === "hub-events") { const t = $("#hubEvents"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
     else if (a === "bcat") { S.bcat = b.dataset.k; paintBundles(); }
     else if (a === "wheel-login") { requireLogin("wheel", "visitor"); }
     else if (a === "wheel-spin") { spinWheel(b); }
