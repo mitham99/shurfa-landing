@@ -829,7 +829,7 @@
     tr.insertAdjacentHTML("beforeend", html);
     const n = tr.children.length;
     dots.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i ? "" : "on"}"></span>`).join(""); dots.hidden = false;
-    $("#evc").classList.add("many");
+    const box = $("#evc"); box.hidden = false; if (n > 1) box.classList.add("many");
     startPromo();
   }
   function renderEventHome() {
@@ -860,16 +860,7 @@
         <span class="grow"><b>أبلغ عن فقدان طفل</b><span class="sub" style="display:block;color:var(--ink)">${!S.me ? "سجّل دخولك وأضف سوار طفلك عشان تقدر تبلّغ" : nB ? "سجّل البلاغ على سوار طفلك، ويظهر لفريق التنظيم أول ما يمسحه" : "ما عندك أساور مسجّلة: أضف سوار طفلك بالمسح أو برقمه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : "";
     scr.innerHTML = `
       ${head(evShort(ev) ? (ev.name || "").split("—")[0].trim() : "الفعالية", true, S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي" style="margin-inline-start:auto">${esc(firstName(myName()).charAt(0))}</button>` : `<span style="margin-inline-start:auto">${loginBtn()}</span>`)}
-      <div class="evx" id="evc"><div class="evx-track" id="promoTrack"><section class="hero evx-slide" style="background:linear-gradient(150deg,${esc(c.from)},${esc(c.to)})">
-        ${ev.image ? `<div class="bg" style="background-image:url('${esc(img(ev.image))}')"></div>` : ""}
-        <div class="between">${ev.logo ? `<img class="logo" src="${esc(img(ev.logo))}" alt="">` : "<span></span>"}${canSell() ? '<span class="st st-glass">الجواز الرقمي متاح</span>' : statusChip(ev.status)}</div>
-        <h3>${esc((ev.name || "").split("—")[0].trim())}</h3>
-        <div class="meta">${ev.date ? `<span class="row" style="gap:6px">${ic("cal", 16)}${esc(ev.date)}</span>` : ""}
-          ${ev.hours || (ev.db && ev.db.location) ? `${ev.hours ? `<span class="row" style="gap:6px">${ic("clock", 16)}${esc(ev.hours)}</span>` : ""}${ev.location ? `<span class="row" style="gap:6px">${ic("pin", 16)}${esc(ev.location)}</span>` : ""}`
-            : ev.page && ev.page.facts ? ev.page.facts.slice(1, 3).map((f) => `<span class="row" style="gap:6px">${ic(f.icon === "i-pin" ? "pin" : "clock", 16)}${esc(f.text)}</span>`).join("") : ""}</div>
-        ${ref && ref.status === "active" ? `<button class="btn btn-soft" data-a="go-tab" data-tab="pass" style="margin-top:4px">${ic("qr", 20)} اعرض جوازي للكشك</button>`
-          : isTheater() ? `<button class="btn btn-soft" data-a="go-tab" data-tab="shows" style="margin-top:4px">${bi("ticket")} جدول العروض واحجز مقعدك</button>` : `<button class="btn btn-soft" data-a="sub" data-name="event" data-id="${esc(EV)}" style="margin-top:4px">تفاصيل الفعالية وخدماتها</button>`}
-      </section></div><div class="promo-dots" id="evcDots" hidden></div></div>
+      <div class="evx" id="evc" hidden><div class="evx-track" id="promoTrack"></div><div class="promo-dots" id="evcDots" hidden></div></div>
       <div class="sp"></div>
       ${canSell() || ref ? `<div class="pad">${passCard}</div><div class="sp"></div>` : ""}
       ${lostCard}
@@ -963,12 +954,35 @@
   /* عروض جواز الفعالية مع حالة كل عرض للزائر */
   const OFFER_ST = { used: ["استخدمته", "st-mute"], pending: ["بانتظار تأكيدك", "st-warn"] };
   const OFFER_HOW = `<div class="card flat row" style="gap:10px;align-items:flex-start">${ic("qr", 20)}<span class="grow sub" style="color:var(--ink);line-height:1.7">عند الطلب: اعرض رمزك للكشك ← يطبّق لك الخصم أو الباقة اللي تختارها ← تدفع للكشك مباشرة بالسعر بعد الخصم. <b>لكل كشك مرة وحدة.</b></span></div>`;
+  const POF_KIND = { food: "مطاعم", cafe: "مقاهي", sweets: "حلويات", other: "أخرى" };
+  const pofShort = (o) => o.deal && o.deal.type === "ticket" ? "تذكرة أرخص" : o.deal && o.deal.pct ? `خصم ${o.deal.pct}%` : String(o.offer || "عرض").slice(0, 26);
   function passOffersHTML(list, own = true) {
-    return OFFER_HOW + `<div class="offer-list">` + list.map((o) => { const st = OFFER_ST[o.state]; return `<div class="card offer-item${o.state === "used" ? " is-used" : ""}">
-      <div class="row" style="gap:12px">${logoTile(o, 44)}<span class="grow"><b>${esc(o.name)}</b>${o.description ? `<span class="sub" style="display:block">${esc(o.description).slice(0, 90)}</span>` : ""}</span>
-      ${!own ? "" : st ? `<span class="st ${st[1]}">${st[0]}</span>` : '<span class="st st-ok">متاح</span>'}</div>
-      ${o.state === "used" ? `<span class="sub">استخدمت: <b>${esc(o.used_label || o.offer)}</b>${o.used_at ? " · " + esc(dayTime(o.used_at)) : ""}</span>` : dealHTML(o.deal, { fallback: o.offer })}</div>`; }).join("") + `</div>`;
+    if (S.pofList && S.pofList.length !== list.length) { S.pofQ = ""; S.pofF = "all"; } S.pofList = list; S.pofOwn = own; S.pofF = S.pofF || "all";
+    const kinds = [...new Set(list.map((o) => o.kind).filter((k) => POF_KIND[k]))];
+    const used = list.filter((o) => o.state === "used").length;
+    const chips = [["all", `الكل ${list.length}`]].concat(kinds.length > 1 ? kinds.map((k) => [k, POF_KIND[k]]) : [])
+      .concat(own && used ? [["avail", `متاح ${list.length - used}`], ["used", `استخدمته ${used}`]] : []);
+    return `<div class="pof">
+      <b class="pof-t">${ic("gift", 18)} خصومات الشركاء</b>${list.length > 6 ? `<input class="input pof-q" id="pofQ" type="search" placeholder="ابحث عن شريك" aria-label="ابحث عن شريك" value="${esc(S.pofQ || "")}">` : ""}
+      ${chips.length > 1 ? `<div class="pof-chips">${chips.map(([k, l]) => `<button type="button" class="pof-chip${k === S.pofF ? " on" : ""}" data-a="pof-f" data-k="${k}">${l}</button>`).join("")}</div>` : ""}
+      <div class="pof-grid" id="pofGrid">${pofTiles()}</div>
+      <p class="sub pof-how">${ic("qr", 14)} اضغط على أي شريك تشوف تفاصيل خصمه · اعرض رمزك عند الطلب · لكل شريك مرة وحدة</p></div>`;
   }
+  function pofTiles() {
+    const q = (S.pofQ || "").trim(), f = S.pofF || "all", own = S.pofOwn;
+    const out = (S.pofList || []).map((o, i) => [o, i]).filter(([o]) => (f === "all" || (f === "used" ? o.state === "used" : f === "avail" ? o.state !== "used" : o.kind === f)) && (!q || String(o.name || "").includes(q)));
+    if (!out.length) return `<p class="sub" style="grid-column:1/-1;text-align:center">ما في شريك بهذا الاسم.</p>`;
+    return out.map(([o, i]) => { const st = own ? OFFER_ST[o.state] : null;
+      return `<button type="button" class="pof-tile${o.state === "used" && own ? " used" : ""}" data-a="pof-open" data-i="${i}">
+        ${logoTile(o, 46)}<b class="pof-n">${esc(o.name || "")}</b><span class="pof-d">${esc(pofShort(o))}</span>
+        ${st ? `<span class="st ${st[1]} pof-st">${st[0]}</span>` : ""}</button>`; }).join("");
+  }
+  function paintPof() {
+    const g = $("#pofGrid"); if (!g) return; g.innerHTML = pofTiles();
+    document.querySelectorAll(".pof-chip").forEach((c) => c.classList.toggle("on", c.dataset.k === (S.pofF || "all")));
+  }
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "pofQ") { S.pofQ = e.target.value; paintPof(); } });
+
 
   async function loadPass() {
     try { S.pass = await A.urpc("my_pass", { p_event: EV }); }
@@ -1046,16 +1060,8 @@
           ${o.chip ? `<span class="bd-chip">${o.chip}</span>` : ""}
           <span class="bd-shine" aria-hidden="true"></span>
         </div>
-        <div class="bd-face bd-back"><b class="bd-back-t">${ic("gift", 18)} خصومات الشركاء بجوازك</b><div class="bd-back-l" id="bdBack"><div class="skel" style="height:40px"></div></div><span class="bd-shine" aria-hidden="true"></span></div>
       </div>
-    </div>
-    <button type="button" class="bd-flip" data-a="bd-flip">${ic("undo", 16)} <span>اقلب الجواز: خصومات الشركاء</span></button>`;
-  }
-  function paintBadgeBack(list) {
-    const el = $("#bdBack"); if (!el) return;
-    el.innerHTML = list.length ? list.slice(0, 6).map((o) => `<div class="bd-off${o.used ? " used" : ""}">${logoTile(o, 34)}<span class="grow"><b>${esc(o.name || "")}</b><span>${esc(o.deal || "")}</span></span>${o.used ? '<span class="st st-mute">استُخدم</span>' : ""}</div>`).join("")
-      + (list.length > 6 ? `<span class="bd-more">+${list.length - 6} شركاء آخرين تحت</span>` : "")
-      : `<span class="bd-more">تظهر هنا خصومات الشركاء أول ما يعتمدها فريق شُرفة.</span>`;
+    </div>`;
   }
   let bdOff = null;
   function initBadge() {
@@ -1087,10 +1093,9 @@
     const evName = esc((ev.name || "").split("—")[0].trim());
     const ref = myPassRef(), OF = isOffers();
     if (OF && S.passTab === "cards") S.passTab = "offers";
-    const benefits = `<div class="card stack" style="gap:10px">
-        ${(OF ? [["gift", "خصم عند كل كشك مشارك", "كل مطعم ومقهى يحدد خصمه لحاملي الجواز"], ["food", "باقات بسعر أقل", "تشوف وش في الباقة وسعرها قبل وبعد الخصم"], ["qr", "رمز واحد لكل الأكشاك", "اعرضه عند الطلب، وادفع للكشك مباشرة"], ["award", "لكل كشك مرة وحدة", "تابع العروض المتبقية من جوازك"]]
+    const benefits = `<div class="pp-perks">${(OF ? [["gift", "خصم عند كل كشك مشارك", "كل مطعم ومقهى يحدد خصمه لحاملي الجواز"], ["food", "باقات بسعر أقل", "تشوف وش في الباقة وسعرها قبل وبعد الخصم"], ["qr", "رمز واحد لكل الأكشاك", "اعرضه عند الطلب، وادفع للكشك مباشرة"], ["award", "لكل كشك مرة وحدة", "تابع العروض المتبقية من جوازك"]]
           : [["award", "بطاقة ولاء لكل شريك", "كل زيارة لكشك = ختم في بطاقته"], ["gift", "مكافآت حقيقية", "خصومات ووجبات مجانية يحددها كل شريك"], ["qr", "رمز واحد لكل الأكشاك", "اعرضه عند كل زيارة"]])
-          .map(([i, t, d]) => `<div class="row" style="gap:12px"><span class="ico-tile" style="background:var(--purple-soft);color:var(--purple);width:38px;height:38px">${ic(i, 18)}</span><div><b style="font-size:14px">${t}</b><div class="sub">${d}</div></div></div>`).join("")}</div>`;
+          .map(([i, t, d]) => `<span class="pp-perk" title="${d}">${ic(i, 16)}${t}</span>`).join("")}</div>`;
 
     if (!S.me || !ref) {
       scr.innerHTML = `${head("جوازي الرقمي", false)}
@@ -1100,15 +1105,14 @@
           <div class="between" style="background:var(--purple-soft);color:var(--ink);border-radius:14px;padding:12px 14px"><span>سعر الجواز</span><b style="font-size:22px">${fmtPrice(price())}</b></div>
         </section>
         <div class="sp"></div><div class="pad stack">${benefits}
-          ${OF ? `<b style="font-size:17px">وش تحصل في الجواز؟</b><div id="ppPreview" class="stack"><div class="skel"></div></div>
+          ${OF ? `<div id="ppPreview" class="stack"><div class="skel"></div></div>
             <div class="card flat row" style="gap:10px">${bi("ticket")}<span class="grow sub">تذاكر الألعاب منفصلة عن الجواز، وتحجزها بسعر أقل من «تذاكر الألعاب».</span></div>` : ""}
           ${canSell() ? `<button class="btn btn-cta" data-a="buy">${S.me ? (price() ? `اشترِ الجواز · ${fmtPrice(price())}` : "احصل على جوازك مجانًا") : (price() ? "سجّل دخولك لشراء الجواز" : "سجّل دخولك واحصل على جوازك مجانًا")}</button>`
             : `<div class="card flat sub" style="text-align:center">بيع الجواز لهذه الفعالية غير متاح حاليًا.</div>`}
           ${S.me ? "" : `<p class="sub" style="text-align:center">ليس لديك حساب؟ <button class="linkbtn" data-a="signup" style="padding:0;min-height:auto">أنشئ حسابًا</button></p>`}
         </div><div class="sp"></div>`;
       initBadge();
-      if (!OF) (S.stalls ? Promise.resolve() : loadStalls()).then(() => paintBadgeBack((S.stalls || []).map((x) => ({ name: x.name, logo: x.logo, deal: x.reward1 ? "مكافأة: " + x.reward1 : "" }))));
-      if (OF) A.rpc("event_offers", { p_event: EV }).then((L) => { S.evOffers = L || []; paintBadgeBack((L || []).map((o) => ({ name: o.name, logo: o.logo, deal: o.offer || "" }))); const box = $("#ppPreview"); if (!box) return;
+      if (OF) A.rpc("event_offers", { p_event: EV }).then((L) => { S.evOffers = L || [];  const box = $("#ppPreview"); if (!box) return;
         box.innerHTML = (L || []).length ? passOffersHTML(L, false) : `<div class="empty card">${ic("gift", 36)}<b>العروض تُعلن قريبًا</b><span>تظهر هنا خصومات الأكشاك وباقاتها أول ما يعتمدها فريق شُرفة.</span></div>`; })
         .catch(() => { const box = $("#ppPreview"); if (box) box.innerHTML = ""; });
       return;
@@ -1138,7 +1142,6 @@
       <div class="pad stack" id="ppBody"><div class="skel"></div></div><div class="sp"></div>`}`;
     A.qr($("#ppQr"), "SHURFA:" + ref.code, 190); initBadge();
 
-    if (pending) { (OF ? A.rpc("event_offers", { p_event: EV }).then((L) => paintBadgeBack((L || []).map((o) => ({ name: o.name, logo: o.logo, deal: o.offer || "" })))) : (S.stalls ? Promise.resolve() : loadStalls()).then(() => paintBadgeBack((S.stalls || []).map((x) => ({ name: x.name, logo: x.logo, deal: x.reward1 ? "مكافأة: " + x.reward1 : "" }))))).catch(() => paintBadgeBack([])); }
     if (pending) return;   // التفعيل يصل عبر النبضة (startPulse) ويظهر إشعار فوري
     const fill = () => {
       const p = S.pass; if (!p || !p.ok || !$("#ppBody")) return;
@@ -1164,8 +1167,7 @@
           : `<div class="empty card">${ic("list", 36)}<b>لا يوجد نشاط بعد</b></div>`;
       }
       $("#ppBody").innerHTML = h;
-      paintBadgeBack(OF ? (S.passOffers || []).map((o) => ({ name: o.name, logo: o.logo, deal: o.state === "used" ? (o.used_label || o.offer || "") : (o.offer || ""), used: o.state === "used" }))
-        : (S.stalls || []).map((x) => ({ name: x.name, logo: x.logo, deal: x.reward1 ? "مكافأة: " + x.reward1 : "" })));
+      
     };
     S.passFill = fill;
     Promise.all([loadPass(), S.stalls ? null : loadStalls()]).then(() => { fill(); if (S.pass && (S.pass.pending_rewards || []).length) askReward(S.pass.pending_rewards[0]); });
@@ -3035,7 +3037,9 @@
     else if (a === "sub") { S.sub = { name: b.dataset.name, id: b.dataset.id, title: b.dataset.title }; render(); }
     else if (a === "back") { if (!S.sub && S.focusEv && S.tab === "home") { location.href = location.pathname; return; } const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
     else if (a === "ovl-close") closeOverlay();
-    else if (a === "bd-flip") { const w = $("#bd3"); if (w) { w.classList.toggle("flipped"); const t = b.querySelector("span"); if (t) t.textContent = w.classList.contains("flipped") ? "رجّع الوجه: رمز الجواز" : "اقلب الجواز: خصومات الشركاء"; } }
+    else if (a === "pof-f") { S.pofF = b.dataset.k; paintPof(); }
+    else if (a === "pof-open") { const o = (S.pofList || [])[+b.dataset.i]; if (o) overlay({ icon: "gift", title: o.name || "", logo: `<span class="big pof-ovl-logo">${logoTile(o, 64)}</span>`,
+        body: `${o.description ? `<p class="sub" style="margin:0 0 8px">${esc(o.description)}</p>` : ""}${o.state === "used" ? `<p>استخدمت: <b>${esc(o.used_label || o.offer || "")}</b>${o.used_at ? " · " + esc(dayTime(o.used_at)) : ""}</p>` : dealHTML(o.deal, { fallback: o.offer })}<p class="sub" style="margin-top:8px">اعرض رمز جوازك للشريك عند الطلب. لكل شريك مرة وحدة.</p>` }); }
     else if (a === "map-pin") {
       if (ME && b.closest("#meBody")) { ME.sel = ME.sel === b.dataset.id ? null : b.dataset.id; ME.moving = false; return paintEditor(); }
       S.mapSel = b.dataset.id; if (S.map) paintMap(S.map); const sh = $("#mapSheet"); if (sh && b.classList.contains("map-li")) sh.scrollIntoView({ block: "nearest", behavior: "smooth" });
