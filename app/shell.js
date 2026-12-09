@@ -565,7 +565,7 @@
     return S.promos;
   }
   // بطاقة فعالية كبيرة: تفتح صفحة الفعالية الخاصة بها (صفحة الهبوط)، أو صفحتها في التطبيق إذا ما لها صفحة
-  const hubEvCard = (e) => { const c = e.colors || {}, h = e.url && !/^app\//.test(e.url) ? `../${esc(e.url)}` : "";
+  const hubEvCard = (e) => { const c = e.colors || {}, h = "";   // داخل التطبيق: الكرت يفتح صفحة الفعالية وخدماتها، مو صفحة الهبوط
     return `${h ? `<a class="hub-ev" href="${h}"` : `<button class="hub-ev" data-a="ev-open" data-id="${esc(e.id)}"`} style="--c1:${esc(c.from || "#2A1E40")};--c2:${esc(c.to || "#4A3870")}">
             <span class="hub-ev-img"${e.image ? ` style="background-image:url('${esc(img(e.image))}')"` : ""}></span><span class="hub-ev-shade"></span>
             ${statusChip(e.status)}
