@@ -366,7 +366,7 @@
       if (S.me && isOrg()) { S.tab = "work"; S.work.mode = "org"; S.sub = null; render(); overlay({ k: "wait", icon: "scan", title: "جارٍ إبلاغ ولي الأمر…" }); return orgBand(bandQ); }
       A.session.set("band", bandQ); S.tab = "home"; S.sub = { name: "bands", code: bandQ }; return render();
     }
-    if (goQ === "evhome" || (!goQ && !q.get("tab") && q.has("e") && q.get("pick") !== "1" && S.tab === "home")) { S.tab = "home"; S.sub = { name: "evhome" }; }
+    if (goQ === "evhome" || (!goQ && !q.get("tab") && q.has("e") && q.get("pick") !== "1" && S.tab === "home")) { S.tab = "home"; S.sub = null; }
     else if (goQ === "show" && q.get("id")) { await loadEvShows(); S.tab = "home"; S.sub = { name: "show", id: q.get("id") }; }
     else if (goQ === "stall" && q.get("id")) { await loadStalls(); S.tab = "home"; S.sub = { name: "stall", id: q.get("id") }; }
     else if (goQ === "pass") S.tab = "pass";
@@ -507,8 +507,7 @@
     stopScanner(); S.passFill = null; onScan = null; onBand = null; onTicket = null; onBandOrder = null; onVoucher = null; onShowTicket = null;
     pushNav();
     scr.className = "screen";
-    if (S.sub && S.sub.name === "evhome") S.focusEv = true;
-    else if (S.tab === "home" && !S.sub) S.focusEv = false;
+    S.focusEv = true;   // دائمًا شريط الفعالية نفسها
     renderBar();
     window.scrollTo(0, 0);
     if (S.sub && SUB[S.sub.name]) { const h = SUB[S.sub.name](S.sub); if (typeof h === "string") scr.innerHTML = h; afterSub(S.sub); return; }
@@ -574,6 +573,10 @@
               <span class="hub-ev-go">${isTheater(e.id) ? "العروض والحجز" : "ادخل المهرجان"} ${ic("fwd", 16, 2.2)}</span></span>
           ${h ? "</a>" : "</button>"}`; };
   function renderHome() {
+    // الرئيسية = صفحة الفعالية مباشرة (بدون صفحة عامة قبلها)
+    S.focusEv = true; return renderEventHome();
+  }
+  function renderHubUnused() {
     S.focusEv = false;
     const evs = shownEvents();
     const slides = [...new Set(evs.map((e) => e.image).filter(Boolean).map((u) => img(u)).concat(["../assets/img/events/sohar-festival.jpg", "../assets/img/events/oman-national-day-banner.jpg", "../assets/img/events/dhahirah-festival.jpg"]))].slice(0, 5);
@@ -837,7 +840,7 @@
         <span class="ico-tile" style="background:#fff;color:#C2412A">${bi("band")}</span>
         <span class="grow"><b>أبلغ عن فقدان طفل</b><span class="sub" style="display:block;color:var(--ink)">${!S.me ? "سجّل دخولك وأضف سوار طفلك عشان تقدر تبلّغ" : nB ? "سجّل البلاغ على سوار طفلك، ويظهر لفريق التنظيم أول ما يمسحه" : "ما عندك أساور مسجّلة: أضف سوار طفلك بالمسح أو برقمه"}</span></span>${ic("fwd", 18, 2)}</button></div><div class="sp"></div>` : "";
     scr.innerHTML = `
-      ${head(evShort(ev) ? (ev.name || "").split("—")[0].trim() : "الفعالية", true, S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي" style="margin-inline-start:auto">${esc(firstName(myName()).charAt(0))}</button>` : `<span style="margin-inline-start:auto">${loginBtn()}</span>`)}
+      ${head(evShort(ev) ? (ev.name || "").split("—")[0].trim() : "الفعالية", !!S.sub, S.me ? `<button class="avatar" data-a="go-tab" data-tab="account" aria-label="حسابي" style="margin-inline-start:auto">${esc(firstName(myName()).charAt(0))}</button>` : `<span style="margin-inline-start:auto">${loginBtn()}</span>`)}
       <section class="hero" style="background:linear-gradient(150deg,${esc(c.from)},${esc(c.to)})">
         ${ev.image ? `<div class="bg" style="background-image:url('${esc(img(ev.image))}')"></div>` : ""}
         <div class="between">${ev.logo ? `<img class="logo" src="${esc(img(ev.logo))}" alt="">` : "<span></span>"}${canSell() ? '<span class="st st-glass">الجواز الرقمي متاح</span>' : statusChip(ev.status)}</div>
@@ -863,7 +866,7 @@
         </span>
         <span class="b"><b style="font-size:16px">${esc(s.t)}</b><span class="sub" style="line-height:1.6">${esc(s.d || "")}</span><span class="svc-cta" style="--c1:${esc(s.c1)}">${esc(s.cta)} ${ic("fwd", 16, 2.2)}</span></span>
         ${s.href ? "</a>" : "</button>"}`).join("")}</div><div class="sp"></div>` : ""}
-      ${others.length ? `<div class="pad between"><h3 class="sec-t">فعاليات أخرى في شُرفة</h3><button class="linkbtn" data-a="go-tab" data-tab="home">الكل</button></div>
+      ${others.length ? `<div class="pad between"><h3 class="sec-t">فعاليات أخرى في شُرفة</h3><button class="linkbtn" data-a="go-tab" data-tab="events">الكل</button></div>
       <div class="hscroll" style="padding-top:8px">${others.map((e) => eventCard(e, false, true)).join("")}</div><div class="sp"></div>` : ""}`;
 
     loadEvShows().then(paintEvShows);
@@ -1769,7 +1772,7 @@
             <button class="btn btn-line btn-sm" style="width:auto" data-a="mk-edit" data-k="prize" data-id="${esc(w.id)}">${ic("edit", 16)}</button>
             <button class="btn btn-line btn-sm" style="width:auto;color:var(--err)" data-a="mk-del" data-id="${esc(w.id)}">${ic("trash", 16)}</button></div>`).join("");
     }
-    el.innerHTML = `<div class="seg" role="group" aria-label="القسم">${[["prov", "المزوّدون"], ["bundles", "الباقات"], ["wheel", "عجلة الحظ"]].map(([k, l]) => `<button data-a="mk-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div>${body}`;
+    el.innerHTML = `<div class="seg" role="group" aria-label="القسم">${[["prov", "المزوّدون"], ["bundles", "الباقات"]].map(([k, l]) => `<button data-a="mk-tab" data-k="${k}" aria-pressed="${t === k}">${l}</button>`).join("")}</div>${body}`;
     el.querySelectorAll("input[data-up]").forEach((fi) => fi.addEventListener("change", async () => {
       const file = fi.files && fi.files[0]; if (!file) return;
       const id = fi.dataset.up, f = fi.closest("form"), m = $("#mk-msg"); m.innerHTML = `<div class="msg info">جارٍ رفع الصورة…</div>`;
@@ -2944,9 +2947,9 @@
     if (ev.target.closest("#menuBtn")) { const d = $("#drawer"), open = d.hidden; d.hidden = !open; $("#menuBtn").setAttribute("aria-expanded", String(open)); return; }
     const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a;
-    if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = S.tab === "home" && S.focusEv ? { name: "evhome" } : null; S.authOpen = false; render(); }
+    if (a === "go-tab") { if (b.closest("#ovl")) closeOverlay(false); S.tab = b.dataset.tab; S.sub = null; S.authOpen = false; render(); }
     else if (a === "sub") { S.sub = { name: b.dataset.name, id: b.dataset.id, title: b.dataset.title }; render(); }
-    else if (a === "back") { if (S.sub && S.sub.name === "evhome") S.focusEv = false; const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = S.focusEv && S.sub && S.sub.name !== "evhome" ? { name: "evhome" } : null; render(); } }
+    else if (a === "back") { const st = history.state; if (st && st.s && st.depth > 1 && st.sub) history.back(); else { S.sub = null; render(); } }
     else if (a === "ovl-close") closeOverlay();
     else if (a === "map-pin") {
       if (ME && b.closest("#meBody")) { ME.sel = ME.sel === b.dataset.id ? null : b.dataset.id; ME.moving = false; return paintEditor(); }
@@ -3051,10 +3054,10 @@
       } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
     }
     else if (a === "ev-go") { const g = b.dataset.go, id = b.dataset.id; location.href = location.pathname + "?e=" + encodeURIComponent(id) + (g && g !== "home" ? "&go=" + g + (g === "soon" ? "&k=" + (b.dataset.k || "") : "") : "&go=evhome"); }
-    else if (a === "ev-open") { const id = b.dataset.id; if (id === EV) { S.tab = "home"; S.sub = { name: "evhome" }; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(id) + "&go=evhome"; }
+    else if (a === "ev-open") { const id = b.dataset.id; if (id === EV) { S.tab = "home"; S.sub = null; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(id) + "&go=evhome"; }
     else if (a === "promo") {
       const p = (S.promoList || [])[+b.dataset.i]; if (!p) return;
-      if (p.kind === "event") { if (p.event_id === EV) { S.sub = { name: "evhome" }; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(p.event_id) + "&go=evhome"; }
+      if (p.kind === "event") { if (p.event_id === EV) { S.tab = "home"; S.sub = null; render(); } else location.href = location.pathname + "?e=" + encodeURIComponent(p.event_id) + "&go=evhome"; }
       else if (p.kind === "partner") {
         if (p.event_id === EV) { await loadStalls(); S.sub = { name: "stall", id: p.stall_id }; render(); }
         else location.href = location.pathname + "?e=" + encodeURIComponent(p.event_id) + "&go=stall&id=" + encodeURIComponent(p.stall_id);
@@ -3108,7 +3111,7 @@
       try {
         await A.urpc("band_set_lost", { p_code: b.dataset.code, p_lost: true }); await loadBands();
         overlay({ k: "ok", icon: "b:band", title: "سجّلنا البلاغ", body: `أي فرد من فريق التنظيم يمسح سوار طفلك يشوف إنه مفقود، ويوصلك إشعار فوري هنا.<br><b>توجّه الحين لأقرب بوابة أو نقطة تنظيم</b> وأعطهم رقم السوار: <b dir="ltr">${esc(b.dataset.serial || "")}</b>` });
-        if (S.sub && S.sub.name === "evhome") render();
+        if ((S.sub && S.sub.name === "evhome") || (S.tab === "home" && !S.sub)) render();
       } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
     }
     else if (a === "lost-found") {
@@ -3300,7 +3303,7 @@
     else if (a === "admin-tab") { S.adminTab = b.dataset.k; S.newEvent = false; S.gameEdit = null; render(); }
     else if (a === "admin-ev") { S.adminEv = b.dataset.id; S.newEvent = false; render(); }
     else if (a === "admin-new-ev") { S.newEvent = true; S.adminTab = "content"; render(); }
-    else if (a === "admin-preview") { if (adminEv() !== EV) { location.href = location.pathname + "?e=" + encodeURIComponent(adminEv()) + "&go=evhome"; return; } S.tab = "home"; S.sub = { name: "evhome" }; render(); }
+    else if (a === "admin-preview") { if (adminEv() !== EV) { location.href = location.pathname + "?e=" + encodeURIComponent(adminEv()) + "&go=evhome"; return; } S.tab = "home"; S.sub = null; render(); }
     else if (a === "org-open") { S.me = await A.urpc("me"); S.tab = "work"; S.work.mode = "org"; S.sub = null; render(); }
     else if (a === "org-review") {
       const okv = b.dataset.ok === "1"; let note = null;
